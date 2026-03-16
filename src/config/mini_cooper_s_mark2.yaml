@@ -45,10 +45,10 @@ viz:
 
 sim:
   T_end: 20.0
-  trajectory: "sine_lane_change"  
+  trajectory: "junction_90"  
   traj_amp: 3.0
   traj_period: 6.0
-  vx: 5.0
+  vx: 30.0
   x0: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]       
   seed: 42    
   slt_length: 80.0

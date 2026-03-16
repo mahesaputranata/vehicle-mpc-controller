@@ -61,6 +61,25 @@ def main():
         cfg["sim"]["vx"]
     )
 
+    # (debug)
+    # DEBUG 1: trajectory generation
+    print("\n=== DEBUG: TRAJECTORY GENERATION ===")
+    print(f"trajectory type        : {cfg['sim']['trajectory']}")
+    print(f"vx config              : {cfg['sim']['vx']}")
+    print(f"T_end                  : {cfg['sim']['T_end']}")
+    print(f"Ts                     : {cfg['mpc']['Ts']}")
+    print(f"expected vx*T_end      : {cfg['sim']['vx'] * cfg['sim']['T_end']:.3f}")
+
+    print(f"t range                : [{t[0]:.3f}, {t[-1]:.3f}]")
+    print(f"len(t)                 : {len(t)}")
+
+    print(f"X_ref min/max          : [{np.min(X_ref):.3f}, {np.max(X_ref):.3f}]")
+    print(f"Y_ref min/max          : [{np.min(Y_ref):.3f}, {np.max(Y_ref):.3f}]")
+    print(f"psi_ref min/max        : [{np.min(psi_ref):.3f}, {np.max(psi_ref):.3f}]")
+
+    dx_ref = np.diff(X_ref)
+    print(f"sum(diff(X_ref))       : {np.sum(dx_ref):.3f}")
+
     # 5) Breaking logic
     speed_planner_mode = cfg["speed_planner"]["model"]
 
@@ -104,6 +123,13 @@ def main():
     x_dot_ref = vx_profile_preview 
     x_dot_ref = np.maximum(x_dot_ref, 1.0) 
 
+    # (debug)
+    # DEBUG 2: speed profile
+    print("\n=== DEBUG: SPEED PROFILE ===")
+    print(f"x_dot_ref min/max      : [{np.min(x_dot_ref):.3f}, {np.max(x_dot_ref):.3f}]")
+    print(f"x_dot_ref mean         : {np.mean(x_dot_ref):.3f}")
+    print(f"approx distance by int : {np.sum(x_dot_ref) * cfg['mpc']['Ts']:.3f}")
+
     # 6) Simulator_2
     sim = Simulator(
         model, mpc, Ts=cfg["mpc"]["Ts"], plant=plant,
@@ -124,6 +150,19 @@ def main():
         x0=x0, u0=(0.0, 0.0)
     )
 
+    # (debug)
+    # DEBUG 3: simulator output
+    print("\n=== DEBUG: SIMULATION OUTPUT ===")
+    print(f"X shape                : {X.shape}")
+    print(f"U shape                : {U.shape}")
+
+    if X.shape[1] >= 6:
+        print(f"X_actual min/max       : [{np.min(X[:,4]):.3f}, {np.max(X[:,4]):.3f}]")
+        print(f"Y_actual min/max       : [{np.min(X[:,5]):.3f}, {np.max(X[:,5]):.3f}]")
+        print(f"psi_actual min/max     : [{np.min(X[:,2]):.3f}, {np.max(X[:,2]):.3f}]")
+        print(f"x_dot_actual min/max   : [{np.min(X[:,0]):.3f}, {np.max(X[:,0]):.3f}]")
+        print(f"approx actual distance : {X[-1,4] - X[0,4]:.3f}")
+
     # 8) Summary Performance Logs
     print_analysis_summary(meta)
 
@@ -137,6 +176,15 @@ def main():
         meta,
         x_dot_ref=x_dot_ref
     )
+
+    # (debug)
+    # DEBUG 4: what animation receives
+    print("\n=== DEBUG: ANIMATION INPUT ===")
+    print(f"meta keys              : {list(meta.keys())}")
+    print(f"meta vx                : {meta.get('vx', None)}")
+    print(f"meta Ts                : {meta.get('Ts', None)}")
+    print(f"X_ref max for plot     : {np.max(X_ref):.3f}")
+    print(f"X actual max for plot  : {np.max(X[:,4]):.3f}")
 
     # 9) Animation
     animate_results(

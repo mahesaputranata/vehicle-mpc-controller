@@ -2,6 +2,7 @@
 
 import numpy as np
 from qpsolvers import solve_qp, available_solvers
+import scipy.sparse as sp
 
 def lateral_error_model_discrete(vx, veh, Ts):
     vx = max(abs(vx), 2.0)
@@ -231,6 +232,9 @@ class MPCController:
         xr = np.concatenate([x_aug_t.ravel(), r_window], axis=0)
         ft = xr @ Fdbt
         ft = np.asarray(ft).ravel()
+
+        Hdb = sp.csc_matrix(Hdb)
+        G = sp.csc_matrix(G)
 
         du = solve_qp(Hdb, ft, G, ht, solver=self.solver)
         if du is None:
