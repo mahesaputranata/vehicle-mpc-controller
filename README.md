@@ -178,7 +178,27 @@ Default: `a_lat_max = 6.0 m/s²`
 
 ## Results
 
-*(Trajectory tracking plots, lateral error over time, steering input, speed profile — to be added)*
+### Sine lane change — 5 m/s
+
+A sinusoidal lateral manoeuvre — the standard ADAS lane change 
+validation scenario. Initial longitudinal velocity: 5 m/s · 
+horizon N = 75 · Ts = 0.02 s · solver: OSQP.
+
+![Demo](assets/results/sine_lane_change/sine_lane_change_5m_s.gif)
+
+#### Path tracking
+![Path Tracking](assets/results/sine_lane_change/path_tracking_xy.png)
+
+#### Lateral error over time
+![Lateral Error](assets/results/sine_lane_change/lateral_error_ey.png)
+
+#### Steering angle
+![Steering Angle](assets/results/sine_lane_change/steering_angle.png)
+
+#### Tracking error map
+![Error Map](assets/results/sine_lane_change/error_map.png)
+
+---
 
 ---
 
