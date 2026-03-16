@@ -23,51 +23,7 @@ This model-plant mismatch setup mirrors the architecture used in real-world **Ha
 ## System Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    main.py (Entry Point)                 │
-│   Config → Vehicle → Model → MPC → Trajectory → Sim     │
-└──────────────────┬──────────────────────────────────────┘
-                   │
-       ┌───────────┴───────────┐
-       ▼                       ▼
-┌─────────────┐       ┌────────────────┐
-│ Speed       │       │ Trajectory     │
-│ Planner     │       │ Selector       │
-│ (Mark 1/2/3)│       │                │
-└──────┬──────┘       └───────┬────────┘
-       │                      │
-       └──────────┬───────────┘
-                  ▼
-        ┌─────────────────┐
-        │   Simulator     │◄──── NonlinearPlant (ground truth)
-        │                 │
-        │  k=0..N-1:      │
-        │  ┌───────────┐  │
-        │  │ Error     │  │
-        │  │ Compute   │  │
-        │  └─────┬─────┘  │
-        │        ▼        │
-        │  ┌───────────┐  │
-        │  │ MPC       │  │     LinearBicycleModel (prediction)
-        │  │ Controller│◄─┼────────────────────────────────────
-        │  └─────┬─────┘  │
-        │        ▼        │
-        │  ┌───────────┐  │
-        │  │ Plant     │  │
-        │  │ Step      │  │
-        │  └───────────┘  │
-        └─────────────────┘
-                  │
-                  ▼
-    ┌─────────────────────────┐
-    │  Analysis + Logging     │
-    │  RMSE · max error ·     │
-    │  saturation ratio ·     │
-    │  JSON run log           │
-    └─────────────────────────┘
-```
 
----
 
 ## Vehicle Model
 
