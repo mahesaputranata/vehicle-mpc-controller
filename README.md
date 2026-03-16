@@ -200,7 +200,7 @@ junction at 5 m/s. The controller achieves RMSE = 0.0243 m
 
 ---
 
-### Sine lane change — 5 m/s  ← HONEST LIMITATION
+### Sine lane change — 5 m/s 
 
 Standard ADAS sinusoidal lane change. The controller tracks 
 well for the first 60 m before linearisation error accumulates 
