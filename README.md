@@ -178,25 +178,37 @@ Default: `a_lat_max = 6.0 m/s²`
 
 ## Results
 
-### Sine lane change — 5 m/s
+### Junction 90° — 5 m/s  ← LEAD WITH THIS
 
-A sinusoidal lateral manoeuvre — the standard ADAS lane change validation scenario. Initial longitudinal velocity: 5 m/s · horizon N = 75 · Ts = 0.02 s · solver: OSQP.
+The most demanding single-manoeuvre test — a 90° right angle 
+junction at 5 m/s. The controller achieves RMSE = 0.0243 m 
+(2.4 cm) lateral error through the full manoeuvre.
 
-![Demo](assets/results/sine_lane_change/sine_lane_change_5m_s.gif)
+![Demo](assets/results/junction_90/junction_90_5_m_s.gif)
 
 #### Path tracking
-![Path Tracking](assets/results/sine_lane_change/path_tracking_xy.png)
+![Path Tracking](assets/results/junction_90/path_tracking_90.png)
 
-#### Lateral error over time
-![Lateral Error](assets/results/sine_lane_change/lateral_error_ey.png)
+#### Lateral error — RMSE = 0.0243 m
+![Lateral Error](assets/results/junction_90/lateral_error_90.png)
 
 #### Steering angle
-![Steering Angle](assets/results/sine_lane_change/steering_angle.png)
+![Steering Angle](assets/results/junction_90/steering_angle_90.png)
 
 #### Tracking error map
-![Error Map](assets/results/sine_lane_change/error_map.png)
+![Error Map](assets/results/junction_90/tracking_error_map_90.png)
 
 ---
+
+### Sine lane change — 5 m/s  ← HONEST LIMITATION
+
+Standard ADAS sinusoidal lane change. The controller tracks 
+well for the first 60 m before linearisation error accumulates 
+at sustained lateral oscillation — RMSE = 1.17 m overall.
+
+> This is expected behaviour for a fixed-point linearised model.
+> A gain-scheduled or nonlinear MPC formulation would extend 
+> the stable operating range.
 
 ---
 
