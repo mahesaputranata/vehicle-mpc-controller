@@ -2,13 +2,16 @@
 
 > Model Predictive Control for autonomous vehicle lateral trajectory tracking using a dynamic bicycle model — implemented from scratch in Python.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue) ![License](https://img.shields.io/badge/License-MIT-green) ![Status](https://img.shields.io/badge/Status-Active-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.10+-blue)
+![License](https://img.shields.io/badge/License-MIT-green)
+![Status](https://img.shields.io/badge/Status-Active-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-71%20passed-brightgreen)
 
 ---
 
 ## Overview
 
-This project implements a **Model Predictive Controller (MPC)** for lateral motion control of a passenger vehicle, designed around a linearised dynamic bicycle model. The controller tracks reference trajectories — including lane changes, sine sweeps, and double lane changes — while respecting physical steering constraints.
+This project implements a Model Predictive Controller (MPC) for lateral motion control of a passenger vehicle, designed around a linearised dynamic bicycle model. The controller tracks reference trajectories — including lane changes, sine sweeps, and double lane changes — while respecting physical steering and actuator constraints.
 
 The system architecture cleanly separates three concerns:
 
@@ -22,98 +25,179 @@ This model-plant mismatch setup mirrors the architecture used in real-world **Ha
 
 ## System Architecture
 
-![Architecture](assets/mpc_control_loop.svg)
-![Architecture](assets/mpc_system_architecture.svg)
+### Top-level pipeline
 
-```
+![System Architecture](assets/mpc_system_architecture.png)
+
+### MPC control loop
+
+![MPC Control Loop](assets/mpc_control_loop.png)
+
+---
 
 ## Vehicle Model
 
 The controller is parameterised for a **Mini Cooper S (F56)** with real manufacturer-derived values:
 
-| Parameter | Value | Description |
-|-----------|-------|-------------|
-| Mass (m) | 1367 kg | Kerb weight |
-| Yaw inertia (Iz) | 3000 kg·m² | About vertical axis |
-| Front axle (lf) | 1.1 m | CG to front axle |
-| Rear axle (lr) | 1.4 m | CG to rear axle |
-| Front cornering stiffness (Caf) | 19000 N/rad | Linearised tyre model |
-| Rear cornering stiffness (Car) | 33000 N/rad | Linearised tyre model |
+| Parameter | Symbol | Value | Description |
+|-----------|--------|-------|-------------|
+| Mass | m | 1367 kg | Kerb weight |
+| Yaw inertia | Iᴢ | 3000 kg·m² | About vertical axis |
+| CG to front axle | lf | 1.1 m | Longitudinal distance |
+| CG to rear axle | lr | 1.4 m | Longitudinal distance |
+| Front cornering stiffness | Cαf | 19000 N/rad | Linearised tyre model |
+| Rear cornering stiffness | Cαr | 33000 N/rad | Linearised tyre model |
 
-### State Vector
+### Continuous-time lateral dynamics
 
-The lateral error model operates on a 4-state vector:
+The linearised lateral dynamics are derived from the dynamic bicycle model:
 
 ```
-x = [e_y,  vy,  e_ψ,  r]
-     │      │    │     └── yaw rate (rad/s)
-     │      │    └──────── heading error (rad)
-     │      └───────────── lateral velocity (m/s)
-     └──────────────────── lateral position error (m)
+ẏ_dot  = -(Cαf + Cαr)/(m·vx) · vy
+         + [-vx - (Cαf·lf - Cαr·lr)/(m·vx)] · ψ_dot
+         + (Cαf/m) · δ
+
+ψ_ddot = -(Cαf·lf - Cαr·lr)/(Iz·vx) · vy
+         - (Cαf·lf² + Cαr·lr²)/(Iz·vx) · ψ_dot
+         + (Cαf·lf/Iz) · δ
+```
+
+Discretised via forward Euler:
+
+```
+Ad = I + Ts · A       Bd = Ts · B
+```
+
+### State vector
+
+```
+x = [ e_y,  vy,   e_ψ,   r  ]
+      │      │     │      └── yaw rate           (rad/s)
+      │      │     └───────── heading error       (rad)
+      │      └─────────────── lateral velocity    (m/s)
+      └────────────────────── lateral pos. error  (m)
 ```
 
 ---
 
 ## MPC Formulation
 
-The controller solves a constrained Quadratic Program (QP) at each timestep over a receding horizon **N = 75 steps** (Ts = 0.02s → 1.5s lookahead).
+The controller solves a constrained Quadratic Program at each timestep over a receding horizon of **N = 75 steps** (Ts = 0.02 s → 1.5 s lookahead).
 
-### Cost Function
+### Cost function
 
 ```
-min  Σ [xₖᵀ Q xₖ + Δuₖᵀ R Δuₖ] + xₙᵀ S xₙ
+        N-1
+min  J = Σ  [ xₖᵀ Q xₖ + Δuₖᵀ R Δuₖ ]  +  xₙᵀ S xₙ
+ΔU      k=0
+```
+
+Where:
+- `Q` — state cost, penalising lateral error `e_y` and heading error `e_ψ`
+- `R` — input cost, penalising steering rate `Δδ`
+- `S` — terminal cost matrix (= Q)
+
+Tuned weights:
+
+```
+Q = diag(2000, 20, 5000, 50)      ← [e_y, vy, e_ψ, r]
+R = diag(1000)                    ← [Δδ]
+```
+
+### Augmented state formulation
+
+To handle incremental control inputs and enforce rate constraints implicitly:
+
+```
+x_aug = [ x ]     A_aug = [ Ad   Bd ]     B_aug = [ Bd ]
+        [ u ]              [  0    I ]              [  I ]
+```
+
+### Constraint set
+
+| Constraint | Bounds | Description |
+|------------|--------|-------------|
+| Steering angle δ | ±0.524 rad (±30°) | Physical steering lock |
+| Steering rate Δδ | ±0.05 rad/step | Actuator slew limit |
+| Acceleration a | −8.0 to +2.0 m/s² | Braking and drive limits |
+
+### QP solve
+
+```
+min   ½ · ΔUᵀ Hdb ΔU  +  fᵀ ΔU
 ΔU
+
+s.t.  G · ΔU  ≤  h
 ```
 
-Where Q penalises lateral error and heading error, R penalises steering rate, and S is the terminal cost.
+The Hessian `Hdb` undergoes PSD projection before each solve to guarantee feasibility:
 
-### Constraints
-
-| Constraint | Value | Description |
-|------------|-------|-------------|
-| δ | ±30° (±0.524 rad) | Steering angle limit |
-| Δδ/step | ±0.05 rad | Steering rate limit |
-| a | −8.0 to +2.0 m/s² | Longitudinal acceleration |
-
-### Augmented State Formulation
-
-The controller uses an **augmented state** `[x; u_prev]` to track incremental control inputs (Δδ), which naturally enforces steering rate constraints and improves numerical conditioning.
-
-### QP Solver
-
-OSQP is used as the primary solver with automatic fallback to any available `qpsolvers` backend. The Hessian matrix undergoes **PSD projection** via eigenvalue decomposition before each solve to guarantee feasibility.
+```python
+w, V = np.linalg.eigh(Hdb)
+w    = np.maximum(w, 1e-6)      # clamp negative eigenvalues
+Hdb  = (V * w) @ V.T            # reconstruct as PSD
+```
 
 ---
 
 ## Speed Planner
 
-Three generations of speed planner were developed:
+Three generations of longitudinal speed planner were developed:
 
-| Version | Approach | Notes |
-|---------|----------|-------|
-| Mark 1 | Curvature-based with preview window | Stable, conservative |
-| Mark 2 | Preview distance-based lookahead | Smoother transitions |
+| Version | Strategy | Characteristic |
+|---------|----------|----------------|
+| Mark 1 | Curvature-based · preview window | Stable, conservative |
+| Mark 2 | Preview distance · look-ahead | Smoother transitions |
 | Mark 3 | Full kinodynamic constraints | Braking + acceleration aware |
 
-The planner computes a safe longitudinal velocity profile from the reference path curvature, limiting lateral acceleration to a configurable maximum (default: 6.0 m/s²).
+Curvature is estimated from the reference heading gradient, and a safe speed is derived by inverting the lateral acceleration limit:
+
+```
+κ      = dψ / ds
+
+v_safe = √( a_lat_max / (|κ| + ε) )
+
+v_cmd  = min( v_nominal,  v_safe )
+```
+
+Default: `a_lat_max = 6.0 m/s²`
 
 ---
 
 ## Trajectories Tested
 
-| Trajectory | Description | Stable Range |
+| Trajectory | Description | Stable range |
 |-----------|-------------|--------------|
 | Sine lane change | Sinusoidal lateral reference | 5–10 m/s |
-| Double lane change | ISO 3888-2 inspired | 5–8 m/s |
-| Straight line | Disturbance rejection | All tested speeds |
+| Double lane change | ISO 3888-2 inspired manoeuvre | 5–8 m/s |
+| Straight line | Disturbance rejection baseline | All tested speeds |
 
-> **Known limitation:** At initial longitudinal velocities above ~10 m/s, the linearised bicycle model accuracy degrades and tracking performance deteriorates. This is expected behaviour for a linearised model — a gain-scheduled or nonlinear MPC formulation would extend the stable operating range.
+> **Known limitation:** Above ~10 m/s, linearised model accuracy degrades and tracking performance deteriorates. This is expected — a gain-scheduled or nonlinear MPC formulation would extend the stable operating envelope.
 
 ---
 
 ## Results
 
-*(Plots to be added — trajectory tracking, lateral error, steering input, speed profile)*
+*(Trajectory tracking plots, lateral error over time, steering input, speed profile — to be added)*
+
+---
+
+## Test Suite
+
+Automated test suite with **71 tests across 4 modules:**
+
+```bash
+pip install pytest pytest-cov
+pytest                    # run all tests
+pytest --cov=src          # with coverage report
+```
+
+| Module | Tests | What is validated |
+|--------|-------|-------------------|
+| `test_bicycle_model.py` | 14 | Matrix shape, finite values, physical consistency |
+| `test_mpc_controller.py` | 17 | Hessian PSD, constraint compliance, edge cases |
+| `test_speed_planner.py` | 16 | Curvature, speed limits, smoothing behaviour |
+| `test_simulator_error.py` | 24 | Geometric error projection, heading wrapping |
 
 ---
 
@@ -123,12 +207,12 @@ The planner computes a safe longitudinal velocity profile from the reference pat
 vehicle-mpc-controller/
 ├── src/
 │   ├── config/
-│   │   └── mini_cooper_s_mark2.yaml   # Vehicle + MPC parameters
+│   │   └── mini_cooper_s_mark2.yaml     # Vehicle + MPC parameters
 │   ├── models/
-│   │   ├── dynamic_bicycle_model.py   # Linear prediction model
-│   │   └── nonlinear_plant.py         # High-fidelity plant
+│   │   ├── dynamic_bicycle_model.py     # Linear prediction model
+│   │   └── nonlinear_plant.py           # High-fidelity plant
 │   ├── controllers/
-│   │   ├── mpc_controller.py          # QP-based MPC
+│   │   ├── mpc_controller.py            # QP-based MPC
 │   │   └── speed_planner/
 │   │       ├── speed_planner_mark1.py
 │   │       ├── speed_planner_mark2.py
@@ -137,7 +221,7 @@ vehicle-mpc-controller/
 │   │   ├── vehicle_factories.py
 │   │   └── controller_factories.py
 │   ├── simulation/
-│   │   └── simulator.py               # Main simulation loop
+│   │   └── simulator.py
 │   ├── trajectories/
 │   │   └── trajectory_selector.py
 │   ├── visualization/
@@ -147,8 +231,16 @@ vehicle-mpc-controller/
 │       ├── config_loader.py
 │       ├── json_logger.py
 │       └── reporting.py
+├── assets/                              # Architecture diagrams + result plots
 ├── runs/
-│   └── mini_baseline/                 # Simulation outputs + logs
+│   └── mini_baseline/                   # Simulation outputs + logs
+├── tests/
+│   ├── conftest.py
+│   ├── test_bicycle_model.py
+│   ├── test_mpc_controller.py
+│   ├── test_speed_planner.py
+│   └── test_simulator_error.py
+├── pytest.ini
 ├── main.py
 ├── requirements.txt
 └── README.md
@@ -164,7 +256,7 @@ cd vehicle-mpc-controller
 pip install -r requirements.txt
 ```
 
-**Requirements:** Python 3.10+, NumPy, qpsolvers[osqp], PyYAML, Matplotlib
+**Requirements:** Python 3.10+, NumPy, SciPy, qpsolvers\[osqp\], PyYAML, Matplotlib
 
 ---
 
@@ -174,28 +266,28 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Configuration is loaded from `src/config/mini_cooper_s_mark2.yaml`. To change trajectory, speed planner version, or vehicle parameters, edit the YAML file directly.
+Configuration is loaded from `src/config/mini_cooper_s_mark2.yaml`. To switch trajectory, speed planner version, or vehicle parameters, edit the YAML directly — no code changes required.
 
 ---
 
 ## Relevance to Automotive Industry
 
-This project directly exercises concepts used in production automotive software:
-
 | This project | Industry equivalent |
 |---|---|
-| Linear bicycle model + QP MPC | ADAS lateral controller (e.g. lane centring, lane change assist) |
+| Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) |
 | Model-plant mismatch architecture | HIL (Hardware-in-the-Loop) validation setup |
 | Speed planner with curvature preview | Predictive cruise control / speed profile planning |
 | Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software |
 | Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) |
 | JSON run logging | Data logging for test validation and regression analysis |
+| 71-test automated suite | Software validation — ISO 26262 spirit |
 
 ---
 
 ## Author
 
-**Mahesa Putra Nata**  
-B.Eng. Electrical Engineering — University of Duisburg-Essen × University of Indonesia  
-Research Assistant, Digital Signal Processing Group, UDE  
+**Mahesa Putra Nata**
+B.Eng. Electrical Engineering — University of Duisburg-Essen × University of Indonesia
+Research Assistant, Digital Signal Processing Group, UDE
+
 [LinkedIn](https://linkedin.com/in/mahesaputranata) · [GitHub](https://github.com/mahesaputranata)
