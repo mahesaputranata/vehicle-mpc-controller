@@ -22,8 +22,10 @@ This model-plant mismatch setup mirrors the architecture used in real-world **Ha
 
 ## System Architecture
 
-```
 ![Architecture](assets/mpc_control_loop.svg)
+![Architecture](assets/mpc_system_architecture.svg)
+
+```
 
 ## Vehicle Model
 
