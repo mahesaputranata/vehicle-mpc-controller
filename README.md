@@ -27,11 +27,11 @@ This model-plant mismatch setup mirrors the architecture used in real-world **Ha
 
 ### Top-level pipeline
 
-![System Architecture](assets/mpc_system_architecture.png)
+![System Architecture](assets/mpc_system_architecture.svg)
 
 ### MPC control loop
 
-![MPC Control Loop](assets/mpc_control_loop.png)
+![MPC Control Loop](assets/mpc_control_loop.svg)
 
 ---
 
