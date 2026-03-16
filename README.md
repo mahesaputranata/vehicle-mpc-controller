@@ -178,7 +178,7 @@ Default: `a_lat_max = 6.0 m/s²`
 
 ## Results
 
-### Junction 90° — 5 m/s  ← LEAD WITH THIS
+### Junction 90° — 5 m/s 
 
 The most demanding single-manoeuvre test — a 90° right angle 
 junction at 5 m/s. The controller achieves RMSE = 0.0243 m 
