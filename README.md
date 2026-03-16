@@ -27,11 +27,11 @@ This model-plant mismatch setup mirrors the architecture used in real-world **Ha
 
 ### Top-level pipeline
 
-![Architecture](assets/mpc_system_architecture.svg)
+![Architecture](assets/mpc_system_architecture.png)
 
 ### MPC control loop
 
-![Architecture](assets/mpc_control_loop.svg)
+![Architecture](assets/mpc_control_loop.png)
 
 ---
 
@@ -180,9 +180,7 @@ Default: `a_lat_max = 6.0 m/s²`
 
 ### Sine lane change — 5 m/s
 
-A sinusoidal lateral manoeuvre — the standard ADAS lane change 
-validation scenario. Initial longitudinal velocity: 5 m/s · 
-horizon N = 75 · Ts = 0.02 s · solver: OSQP.
+A sinusoidal lateral manoeuvre — the standard ADAS lane change validation scenario. Initial longitudinal velocity: 5 m/s · horizon N = 75 · Ts = 0.02 s · solver: OSQP.
 
 ![Demo](assets/results/sine_lane_change/sine_lane_change_5m_s.gif)
 
@@ -251,9 +249,18 @@ vehicle-mpc-controller/
 │       ├── config_loader.py
 │       ├── json_logger.py
 │       └── reporting.py
-├── assets/                              # Architecture diagrams + result plots
+├── assets/
+│   ├── mpc_system_architecture.png
+│   ├── mpc_control_loop.png
+│   └── results/
+│       └── sine_lane_change/
+│           ├── sine_lane_change_5m_s.gif
+│           ├── path_tracking_xy.png
+│           ├── lateral_error_ey.png
+│           ├── steering_angle.png
+│           └── error_map.png
 ├── runs/
-│   └── mini_baseline/                   # Simulation outputs + logs
+│   └── mini_baseline/
 ├── tests/
 │   ├── conftest.py
 │   ├── test_bicycle_model.py
@@ -306,7 +313,7 @@ Configuration is loaded from `src/config/mini_cooper_s_mark2.yaml`. To switch tr
 
 ## Author
 
-**Mahesa Putra Nata**
+**Mahesa Putranata**
 B.Eng. Electrical Engineering — University of Duisburg-Essen × University of Indonesia
 Research Assistant, Digital Signal Processing Group, UDE
 
