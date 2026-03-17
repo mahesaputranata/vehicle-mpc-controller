@@ -45,10 +45,10 @@ viz:
 
 sim:
   T_end: 20.0
-  trajectory: "junction_90"  
+  trajectory: "long_wavy_highway"  
   traj_amp: 3.0
   traj_period: 6.0
-  vx: 30.0
+  vx: 4.0
   x0: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]       
   seed: 42    
   slt_length: 80.0
