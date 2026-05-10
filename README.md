@@ -170,25 +170,6 @@ Same MPC controller and nonlinear plant, different speed planner.
   </tr>
 </table>
 
-<table>
-  <tr>
-    <th>Mark 1 — Local-Braking Planner</th>
-    <th>Mark 2 — Preview-Based Planner</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy-inter__model-1__default__12mps.gif" width="100%">
-    </td>
-    <td>
-      <img src="assets/results/long_wavy_inter_model_2/animation__long-wavy-inter__model-2__default__12mps.gif" width="100%">
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><b>RMSE e_y = 2.525 m</b><br>Steering saturation: 22.5%</td>
-    <td align="center"><b>RMSE e_y = 0.594 m</b><br>Steering saturation: 0.0%</td>
-  </tr>
-</table>
-
 #### Path Tracking
 
 <table>
