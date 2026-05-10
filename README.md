@@ -42,7 +42,7 @@ This regime analysis motivates a **hybrid or trajectory-aware planner**, since n
 
 The system uses two distinct vehicle models for two distinct purposes:
 
-- **Plant model** (`nonlinear_plant.py`): 6-state nonlinear bicycle model in body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as ground-truth simulation. Trigonometric coupling, body-frame Coriolis terms, and global-frame position kinematics are fully nonlinear. Tire forces use linear cornering stiffness with slip-angle saturation at ±0.35 rad to approximate the friction-limit cutoff.
+- **Plant model** (`nonlinear_plant.py`): 6-state nonlinear bicycle model in body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as the higher-fidelity simulation plant. Trigonometric coupling, body-frame Coriolis terms, and global-frame position kinematics are fully nonlinear. Tire forces use linear cornering stiffness with slip-angle saturation at ±0.35 rad to approximate the friction-limit cutoff.
 
 - **Prediction model** (`mpc_controller.py:lateral_error_model_discrete`): 4-state linear bicycle model in error frame. State: `[e_y, vy, e_ψ, r]`. Single input δ. Discretized by forward Euler at Ts = 20 ms. Used inside the QP for prediction over a horizon of 75 steps.
 
@@ -248,22 +248,13 @@ This is a research-grade implementation; production deployment would require add
 
 ```bash
 pip install -r requirements.txt
-python main.py --config src/config/config.yaml --trajectory long_wavy_highway --vx 12 --planner model_2
 ```
 
 Each run produces a structured log under `runs/<scenario>/` with the diagnostic counters and analysis table shown above.
 
 ---
 
-## Author
-
-<!-- TODO: Your name, contact, link to LinkedIn -->
-
----
-
-## Acknowledgments
-
-<!-- TODO: Anyone you want to credit — supervisor, friends who helped, etc. -->
+## Relevance to Automotive Industry | This project | Industry equivalent | |---|---| | Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) | | Model-plant mismatch architecture | Inspired by SIL/HIL-style validation workflows| | Speed planner with curvature preview | Predictive cruise control / speed profile planning | | Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software | | Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) | | JSON run logging | Data logging for test validation and regression analysis | | 71-test automated suite | Regression testing and controller validation workflow |
 
 ---
 
