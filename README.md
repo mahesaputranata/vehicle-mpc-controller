@@ -54,7 +54,8 @@ This regime analysis motivates a **hybrid or trajectory-aware planner**, since n
 
 ## System Architecture
 
-<!-- TODO: Insert architecture diagram showing the two-model structure: 6-state plant ↔ projection ↔ 4-state MPC -->
+![Closed-loop architecture](assets/closed_loop_architecture.svg)
+
 The system uses two distinct vehicle models for two distinct purposes:
 
 - **Plant model** (`nonlinear_plant.py`) — 6-state nonlinear bicycle model in body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as ground-truth simulation. Trigonometric coupling on δ and ψ, body-frame Coriolis terms    (ψ̇·ẏ, ψ̇·ẋ), and global-frame position kinematics are fully nonlinear.    Tire forces use linear cornering stiffness with slip-angle saturation at    ±0.35 rad as a coarse stand-in for the friction-limit cutoff (a full    Pacejka model is left as future work). Integrated with 30 forward-Euler    sub-steps per control period for accuracy beyond the 20 ms control rate.
