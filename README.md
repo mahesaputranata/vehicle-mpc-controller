@@ -147,7 +147,28 @@ Peak lateral acceleration demand is ~3.3 m/s² at both vx=8 and vx=12 — below 
 
 ### Regime 2: Tire-friction-limited (long wavy highway, vx=12)
 
-<!-- TODO: GIF or side-by-side plot showing Mark 1 wandering off path while Mark 2 tracks cleanly -->
+### Long Wavy Highway — 12 m/s
+
+Same MPC controller and nonlinear plant, different speed planner.
+
+<table>
+  <tr>
+    <th>Mark 1 — Local-Braking Planner</th>
+    <th>Mark 2 — Preview-Based Planner</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy-inter__model-1__default__12mps.gif" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_2/animation__long-wavy-inter__model-2__default__12mps.gif" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>RMSE e_y = 2.525 m</b><br>Steering saturation: 22.5%</td>
+    <td align="center"><b>RMSE e_y = 0.594 m</b><br>Steering saturation: 0.0%</td>
+  </tr>
+</table>
 
 At vx=12 with the wavy curvature, required lateral acceleration exceeds the friction limit. Mark 1 holds the commanded 12 m/s through curvature, causing the controller to demand more steering than δ_max can deliver and more lateral force than the front tires can produce:
 - Steering saturation: 22.5%
