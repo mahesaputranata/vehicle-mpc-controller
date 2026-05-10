@@ -254,7 +254,9 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 
 ---
 
-## Relevance to Automotive Industry | This project | Industry equivalent | |---|---| | Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) | | Model-plant mismatch architecture | Inspired by SIL/HIL-style validation workflows| | Speed planner with curvature preview | Predictive cruise control / speed profile planning | | Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software | | Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) | | JSON run logging | Data logging for test validation and regression analysis | | 71-test automated suite | Regression testing and controller validation workflow |
+## Relevance to Automotive Industry 
+
+| This project | Industry equivalent | |---|---| | Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) | | Model-plant mismatch architecture | Inspired by SIL/HIL-style validation workflows| | Speed planner with curvature preview | Predictive cruise control / speed profile planning | | Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software | | Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) | | JSON run logging | Data logging for test validation and regression analysis | | 71-test automated suite | Regression testing and controller validation workflow |
 
 ---
 
