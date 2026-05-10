@@ -1,4 +1,4 @@
-# Model Predictive Control for Autonomous Vehicle Lateral Tracking
+# Model Predictive Control for Vehicle Lateral Trajectory Tracking
 
 A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, with comparative regime analysis across four trajectory types and two speed-planning architectures.
 
@@ -10,7 +10,7 @@ A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, 
 ---
 # Overview
 
-> Implemented and evaluated for a Mini Cooper S (F56) parameter set. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
+> Implemented and evaluated using a Mini Cooper S (F56)-inspired parameter set.. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
 
 <!-- TODO: Insert hero GIF — preferably the long wavy highway at vx=12, mark 1 vs mark 2 side-by-side, showing tracking behavior -->
 
@@ -51,7 +51,7 @@ At each timestep, the plant's 6-state is projected into 4-state error coordinate
 e_y   = -sin(ψ_ref) · (X - X_ref) + cos(ψ_ref) · (Y - Y_ref)
 e_ψ   = atan2(sin(ψ - ψ_ref), cos(ψ - ψ_ref))
 ```
-The MPC solves for the steering command, the plant integrates full nonlinear dynamics under that command, and the loop continues. The longitudinal channel is controlled by a separate proportional speed controller.
+The MPC solves for steering increments Δδ, the plant integrates full nonlinear dynamics under that command, and the loop continues. The longitudinal channel is controlled by a separate proportional speed controller.
 
 ---
 
@@ -114,7 +114,7 @@ All scenarios run for 20 seconds at Ts = 20 ms (1001 timesteps), with the plant 
 
 ### Master results table
 
-All 16 scenarios. Velocity ranges show how each planner shapes the reference.
+All 14 scenarios. Velocity ranges show how each planner shapes the reference.
 
 | Trajectory | vx (m/s) | Planner | RMSE_e_y (m) | δ saturation | Slip clips (front) | x_dot_ref range |
 |---|---|---|---|---|---|---|
@@ -133,7 +133,7 @@ All 16 scenarios. Velocity ranges show how each planner shapes the reference.
 | Aggressive wavy | 4 | Mark 1 | 1.280 | 23.5% | 0 | [3.56, 4.00] |
 | Aggressive wavy | 4 | Mark 2 | 1.163 | 21.6% | 0 | [3.94, 4.00] |
 
-Acceleration safety-clip count was 0 across all 16 scenarios, indicating the dynamics integration never produced unphysical accelerations even at saturation. The Hessian's minimum eigenvalue stayed at +1000 across all operating points, confirming numerical robustness of the QP construction.
+Acceleration safety-clip count was 0 across all 14 scenarios, indicating the dynamics integration never produced unphysical accelerations even at saturation. The Hessian's minimum eigenvalue stayed at +1000 across all operating points, confirming numerical robustness of the QP construction.
 
 ---
 
@@ -259,12 +259,12 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 | Project Implementation | Industry Equivalent | Functional Context |
 | :--- | :--- | :--- |
 | **Linear Bicycle Model + QP MPC** | ADAS Lateral Controller | Lane Centering (LKA) & Lane Change Assist (LCA) |
-| **Model-Plant Mismatch** | SIL/HIL Validation | Robustness testing against unmodeled dynamics |
+| **Model-Plant Mismatch** | SIL/HIL-inspired validation | Robustness testing against simplified model mismatch |
 | **Curvature Preview Planner** | Predictive Cruise Control | Speed profiling based on horizon map data (PCC) |
-| **Constraint Handling ($\delta, \Delta\delta, a$)** | Actuator Safety Layer | Enforcing physical limits within production ECU software |
+| **Constraint Handling ($\delta, \Delta\delta, a$)** | Actuator Safety Layer | Enforcing actuator and safety-related limits in vehicle-control software |
 | **Config-Driven Parameterization** | Variant Management | AUTOSAR-adjacent calibration and software versioning |
 | **JSON Telemetry Logging** | Data Analytics Pipeline | In-vehicle data logging for KPI & regression analysis |
-| **71-Test Automated Suite** | V&V Workflow | Regression testing for ISO 26262 functional safety |
+| 71-Test Automated Suite | V&V Workflow | Regression testing and controller validation |
 ---
 
 ## Author
