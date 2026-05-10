@@ -170,6 +170,59 @@ Same MPC controller and nonlinear plant, different speed planner.
   </tr>
 </table>
 
+<table>
+  <tr>
+    <th>Mark 1 — Local-Braking Planner</th>
+    <th>Mark 2 — Preview-Based Planner</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy-inter__model-1__default__12mps.gif" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_2/animation__long-wavy-inter__model-2__default__12mps.gif" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>RMSE e_y = 2.525 m</b><br>Steering saturation: 22.5%</td>
+    <td align="center"><b>RMSE e_y = 0.594 m</b><br>Steering saturation: 0.0%</td>
+  </tr>
+</table>
+
+#### Path Tracking
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_1/path-tracking__long-wavy-inter__model-1__default__12mps.png" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_2/path-tracking__long-wavy-inter__model-2__default__12mps.png" width="100%">
+    </td>
+  </tr>
+</table>
+
+#### Tracking Error Map
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_1/error-map__long-wavy-inter__model-1__default__12mps.png" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_2/error-map__long-wavy-inter__model-2__default__12mps.png" width="100%">
+    </td>
+  </tr>
+</table>
+
 At vx=12 with the wavy curvature, required lateral acceleration exceeds the friction limit. Mark 1 holds the commanded 12 m/s through curvature, causing the controller to demand more steering than δ_max can deliver and more lateral force than the front tires can produce:
 - Steering saturation: 22.5%
 - Front tire slip-clip activation: 6115 sub-steps (≈20% of the simulation)
