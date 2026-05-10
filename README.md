@@ -521,7 +521,5 @@ Master’s Student in Automation & Safety — University of Duisburg-Essen<br>
 Bachelor of Engineering in Electrical Engineering — University of Duisburg-Essen × University of Indonesia<br>
 Research Assistant, Digital Signal Processing Group, UDE
 
-[LinkedIn](https://linkedin.com/in/mahesa-putranata)
-
 
 [LinkedIn](https://linkedin.com/in/mahesaputranata) · [GitHub](https://github.com/mahesaputranata)
