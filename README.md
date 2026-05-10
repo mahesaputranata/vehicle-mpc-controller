@@ -207,6 +207,10 @@ This scenario represents the below-limit regime.
   </tr>
 </table>
 
+<p align="center">
+  <sub><i>Only Mark 1 is shown — at this curvature and speed, both planners produce bit-for-bit identical references and trajectories.</i></sub>
+</p>
+
 Peak lateral acceleration demand is ~3.3 m/s² at both vx=8 and vx=12 — below the planner's a_lat_max of 4.0 m/s². Both planners produce identical constant-velocity references (8.00 m/s or 12.00 m/s). Closed-loop trajectories are **bit-for-bit identical** between Mark 1 and Mark 2. This serves as a control case demonstrating that planner divergence in other scenarios arises specifically from binding velocity constraints.
 
 ### Regime 2: Tire-friction-limited (long wavy highway, vx=12)
@@ -386,6 +390,11 @@ This scenario represents the steering-authority-limited regime.
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <sub><i>Only Mark 2 is shown — at this curvature and speed, both planners produce bit-for-bit identical references and trajectories.</i></sub>
+</p>
+
 
 At very sharp curvature (peak ψ̇_ref = 1.27 rad/s), even reducing speed to 4 m/s leaves required steering angles at δ_max. The bottleneck is no longer tire forces or planner architecture — it is the steering rack itself. Both planners hit similar saturation rates (23.5% Mark 1, 21.6% Mark 2). RMSE differs by less than 0.12 m. Tire slip clips are 0 in both cases — at low vx, the tires never reach the friction limit because vy stays modest.
 
