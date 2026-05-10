@@ -1,6 +1,6 @@
-# Vehicle MPC Controller
+# Model Predictive Control for Autonomous Vehicle Lateral Tracking
 
-> Model Predictive Control for autonomous vehicle lateral trajectory tracking using a dynamic bicycle model — implemented from scratch in Python.
+A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, with comparative regime analysis across four trajectory types and two speed-planning architectures.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
@@ -8,325 +8,262 @@
 ![Tests](https://img.shields.io/badge/Tests-71%20passed-brightgreen)
 
 ---
+# Overview
 
-## Overview
+> Implemented and evaluated for a Mini Cooper S (F56) parameter set. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
 
-This project implements a Model Predictive Controller (MPC) for lateral motion control of a passenger vehicle, designed around a linearised dynamic bicycle model. The controller tracks reference trajectories — including lane changes, sine sweeps, and double lane changes — while respecting physical steering and actuator constraints.
+<!-- TODO: Insert hero GIF — preferably the long wavy highway at vx=12, mark 1 vs mark 2 side-by-side, showing tracking behavior -->
 
-The system architecture cleanly separates three concerns:
+---
 
-- **Prediction model** — linearised dynamic bicycle model (discretised state-space)
-- **Optimisation** — Quadratic Programming (QP) solved via OSQP at each timestep
-- **Plant simulation** — nonlinear bicycle model used as the ground-truth vehicle
+## Key Findings
 
-This model-plant mismatch setup mirrors the architecture used in real-world **Hardware-in-the-Loop (HIL)** validation systems, where a simplified prediction model runs in the controller and a higher-fidelity plant model represents the physical vehicle.
+Two velocity-planning variants were compared on the same MPC controller and the same nonlinear plant:
+
+- **Mark 1**: local-braking planner (slows down at curvature peaks)
+- **Mark 2**: preview-based planner (smooths velocity over a 70 m lookahead window)
+
+The comparison reveals that **neither planner is universally superior**. The right choice depends on trajectory characteristics:
+
+| Regime | Trajectory | Bottleneck | Better planner | RMSE improvement |
+|---|---|---|---|---|
+| Below-limit | Sinusoidal (any vx) | None | Tie (identical results) | — |
+| Tire-friction-limited | Long wavy highway, vx=12 | Front tire saturation | Mark 2 | **4.3× better** (0.59 m vs 2.52 m) |
+| Step-change geometry | 90° junction (any vx) | Discrete corner timing | Mark 1 | **4.6× better** (0.94 m vs 4.30 m at vx=12) |
+| Steering-authority-limited | Aggressive wavy, vx=4 | δ_max actuator range | Tie (~22% saturation both) | — |
+
+This regime analysis motivates a **hybrid or trajectory-aware planner**, since no single architecture handles all geometries.
 
 ---
 
 ## System Architecture
 
-### Top-level pipeline
+<!-- TODO: Insert architecture diagram showing the two-model structure: 6-state plant ↔ projection ↔ 4-state MPC -->
 
-![Architecture](assets/mpc_system_architecture.svg)
+The system uses two distinct vehicle models for two distinct purposes:
 
-### MPC control loop
+- **Plant model** (`nonlinear_plant.py`): 6-state nonlinear bicycle model in body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as ground-truth simulation. Trigonometric coupling, body-frame Coriolis terms, and global-frame position kinematics are fully nonlinear. Tire forces use linear cornering stiffness with slip-angle saturation at ±0.35 rad to approximate the friction-limit cutoff.
 
-![Architecture](assets/mpc_control_loop.svg)
+- **Prediction model** (`mpc_controller.py:lateral_error_model_discrete`): 4-state linear bicycle model in error frame. State: `[e_y, vy, e_ψ, r]`. Single input δ. Discretized by forward Euler at Ts = 20 ms. Used inside the QP for prediction over a horizon of 75 steps.
+
+At each timestep, the plant's 6-state is projected into 4-state error coordinates via the path-relative transformation:
+```
+e_y   = -sin(ψ_ref) · (X - X_ref) + cos(ψ_ref) · (Y - Y_ref)
+e_ψ   = atan2(sin(ψ - ψ_ref), cos(ψ - ψ_ref))
+```
+The MPC solves for the steering command, the plant integrates full nonlinear dynamics under that command, and the loop continues. The longitudinal channel is controlled by a separate proportional speed controller.
 
 ---
 
-## Vehicle Model
+## Mathematical Formulation
 
-The controller is parameterised for a **Mini Cooper S (F56)** with real manufacturer-derived values:
-
-| Parameter | Symbol | Value | Description |
-|-----------|--------|-------|-------------|
-| Mass | m | 1367 kg | Kerb weight |
-| Yaw inertia | Iᴢ | 3000 kg·m² | About vertical axis |
-| CG to front axle | lf | 1.1 m | Longitudinal distance |
-| CG to rear axle | lr | 1.4 m | Longitudinal distance |
-| Front cornering stiffness | Cαf | 19000 N/rad | Linearised tyre model |
-| Rear cornering stiffness | Cαr | 33000 N/rad | Linearised tyre model |
-
-### Continuous-time lateral dynamics
-
-The linearised lateral dynamics are derived from the dynamic bicycle model:
+The MPC solves a quadratic program at each timestep:
 
 ```
-ẏ_dot  = -(Cαf + Cαr)/(m·vx) · vy
-         + [-vx - (Cαf·lf - Cαr·lr)/(m·vx)] · ψ_dot
-         + (Cαf/m) · δ
-
-ψ_ddot = -(Cαf·lf - Cαr·lr)/(Iz·vx) · vy
-         - (Cαf·lf² + Cαr·lr²)/(Iz·vx) · ψ_dot
-         + (Cαf·lf/Iz) · δ
-```
-
-Discretised via forward Euler:
-
-```
-Ad = I + Ts · A       Bd = Ts · B
-```
-
-### State vector
-
-```
-x = [ e_y,  vy,   e_ψ,   r  ]
-      │      │     │      └── yaw rate           (rad/s)
-      │      │     └───────── heading error       (rad)
-      │      └─────────────── lateral velocity    (m/s)
-      └────────────────────── lateral pos. error  (m)
-```
-
----
-
-## MPC Formulation
-
-The controller solves a constrained Quadratic Program at each timestep over a receding horizon of **N = 75 steps** (Ts = 0.02 s → 1.5 s lookahead).
-
-### Cost function
-
-```
-        N-1
-min  J = Σ  [ xₖᵀ Q xₖ + Δuₖᵀ R Δuₖ ]  +  xₙᵀ S xₙ
-ΔU      k=0
-```
-
-Where:
-- `Q` — state cost, penalising lateral error `e_y` and heading error `e_ψ`
-- `R` — input cost, penalising steering rate `Δδ`
-- `S` — terminal cost matrix (= Q)
-
-Tuned weights:
-
-```
-Q = diag(2000, 20, 5000, 50)      ← [e_y, vy, e_ψ, r]
-R = diag(1000)                    ← [Δδ]
-```
-
-### Augmented state formulation
-
-To handle incremental control inputs and enforce rate constraints implicitly:
-
-```
-x_aug = [ x ]     A_aug = [ Ad   Bd ]     B_aug = [ Bd ]
-        [ u ]              [  0    I ]              [  I ]
-```
-
-### Constraint set
-
-| Constraint | Bounds | Description |
-|------------|--------|-------------|
-| Steering angle δ | ±0.524 rad (±30°) | Physical steering lock |
-| Steering rate Δδ | ±0.05 rad/step | Actuator slew limit |
-| Acceleration a | −8.0 to +2.0 m/s² | Braking and drive limits |
-
-### QP solve
-
-```
-min   ½ · ΔUᵀ Hdb ΔU  +  fᵀ ΔU
+min  (1/2) ΔU^T H ΔU + f^T ΔU
 ΔU
-
-s.t.  G · ΔU  ≤  h
+s.t. δ_min ≤ δ_k ≤ δ_max     (steering angle, propagated across horizon)
+     Δδ_min ≤ Δδ_k ≤ Δδ_max  (steering rate, per step)
 ```
 
-The Hessian `Hdb` undergoes PSD projection before each solve to guarantee feasibility:
-
-```python
-w, V = np.linalg.eigh(Hdb)
-w    = np.maximum(w, 1e-6)      # clamp negative eigenvalues
-Hdb  = (V * w) @ V.T            # reconstruct as PSD
+The state is augmented with the previous control to handle Δu formulation:
 ```
+x_aug = [e_y, vy, e_ψ, r, δ_prev]^T
+```
+
+The cost penalizes tracking error (Q on stage cost, S on terminal) and control effort (R):
+```
+Q = diag(2000, 20, 5000, 50)   # heavy weights on e_y and e_ψ
+R = 1000                        # smoothing on Δδ
+```
+
+The reference design treats curvature as a feedforward via the yaw-rate channel:
+```
+r_seq[k] = [0, 0, 0, ψ̇_ref(k)]
+```
+This regulates `e_y, vy, e_ψ` to zero while tracking the reference yaw rate. Steady-state sideslip is permitted because the weight on vy is 100× lower than on e_y.
 
 ---
 
-## Speed Planner
+## Constraints
 
-Three generations of longitudinal speed planner were developed:
+| Constraint | Value | Where enforced |
+|---|---|---|
+| Steering angle | δ ∈ [−π/6, +π/6] | QP (propagated) + post-clamp |
+| Steering rate | Δδ ∈ [−0.05, +0.05] rad/step | QP (per-step box) + post-clamp |
+| Longitudinal accel | a ∈ [−8, +2] m/s² | Static post-clamp on speed controller |
+| Lateral accel | a_lat ≤ 4.0 m/s² | Indirect, via velocity reference shaping in speed planner |
+| Tire slip angle (plant) | α ∈ [−0.35, +0.35] rad | Approximate friction-limit cutoff |
+| Longitudinal velocity | ẋ ∈ [1, 40] m/s | Plant numerical bounds (division-by-zero safety, integration sanity) |
 
-| Version | Strategy | Characteristic |
-|---------|----------|----------------|
-| Mark 1 | Curvature-based · preview window | Stable, conservative |
-| Mark 2 | Preview distance · look-ahead | Smoother transitions |
-| Mark 3 | Full kinodynamic constraints | Braking + acceleration aware |
-
-Curvature is estimated from the reference heading gradient, and a safe speed is derived by inverting the lateral acceleration limit:
-
-```
-κ      = dψ / ds
-
-v_safe = √( a_lat_max / (|κ| + ε) )
-
-v_cmd  = min( v_nominal,  v_safe )
-```
-
-Default: `a_lat_max = 6.0 m/s²`
+**Constraints derived but not implemented in the current system** (left as future work):
+- Dynamic longitudinal acceleration constraint based on current Fyf, sin(δ), ψ̇·ẏ, μg
+- Lateral velocity bounds (dynamic ±0.17·ẋ and static ±3 m/s)
+- Longitudinal acceleration rate Δa
 
 ---
 
-## Trajectories Tested
+## Evaluation
 
-| Trajectory | Description | Stable range |
-|-----------|-------------|--------------|
-| Sine lane change | Sinusoidal lateral reference | 5–10 m/s |
-| Double lane change | ISO 3888-2 inspired manoeuvre | 5–8 m/s |
-| Straight line | Disturbance rejection baseline | All tested speeds |
+All scenarios run for 20 seconds at Ts = 20 ms (1001 timesteps), with the plant integrated via 30 sub-steps per control period for accurate dynamics. Diagnostic counters track:
 
-> **Known limitation:** Above ~10 m/s, linearised model accuracy degrades and tracking performance deteriorates. This is expected — a gain-scheduled or nonlinear MPC formulation would extend the stable operating envelope.
+- **Steering saturation ratio** — fraction of timesteps where |δ| ≥ 0.99 · δ_max
+- **Tire slip-clip count** — number of plant sub-steps where slip angle reached ±0.35 rad (front and rear separately)
+- **Acceleration safety-clip count** — number of plant sub-steps where ẍ, ÿ, or ψ̈ exceeded numerical safety bounds
+- **QP Hessian minimum eigenvalue** — first-call check that the PSD projection is operating only on floating-point noise
 
----
+### Master results table
 
-## Results
+All 16 scenarios. Velocity ranges show how each planner shapes the reference.
 
-### Junction 90° — 5 m/s 
+| Trajectory | vx (m/s) | Planner | RMSE_e_y (m) | δ saturation | Slip clips (front) | x_dot_ref range |
+|---|---|---|---|---|---|---|
+| Sinusoidal | 8 | Mark 1 | 0.522 | 0.0% | 0 | [8.00, 8.00] |
+| Sinusoidal | 8 | Mark 2 | 0.522 | 0.0% | 0 | [8.00, 8.00] |
+| Sinusoidal | 12 | Mark 1 | 0.205 | 0.0% | 0 | [12.00, 12.00] |
+| Sinusoidal | 12 | Mark 2 | 0.205 | 0.0% | 0 | [12.00, 12.00] |
+| Long wavy | 8 | Mark 1 | 0.250 | 0.0% | 0 | [8.00, 8.00] |
+| Long wavy | 8 | Mark 2 | 0.250 | 0.0% | 0 | [8.00, 8.00] |
+| Long wavy | 12 | Mark 1 | **2.525** | **22.5%** | **6115** | [8.66, 12.00] |
+| Long wavy | 12 | Mark 2 | **0.594** | 0.0% | 0 | [8.68, 11.45] |
+| 90° junction | 8 | Mark 1 | **0.329** | 1.9% | 0 | [5.66, 8.00] |
+| 90° junction | 8 | Mark 2 | **1.597** | 8.4% | 157 | [5.66, 8.00] |
+| 90° junction | 12 | Mark 1 | **0.943** | 5.1% | 0 | [5.66, 12.00] |
+| 90° junction | 12 | Mark 2 | **4.297** | 14.9% | 272 | [5.66, 12.00] |
+| Aggressive wavy | 4 | Mark 1 | 1.280 | 23.5% | 0 | [3.56, 4.00] |
+| Aggressive wavy | 4 | Mark 2 | 1.163 | 21.6% | 0 | [3.94, 4.00] |
 
-The most demanding single-manoeuvre test — a 90° right angle 
-junction at 5 m/s. The controller achieves RMSE = 0.0243 m 
-(2.4 cm) lateral error through the full manoeuvre.
-
-![Demo](assets/results/junction_90/junction_90_5_m_s.gif)
-
-#### Path tracking
-![Path Tracking](assets/results/junction_90/path_tracking_90.png)
-
-#### Lateral error — RMSE = 0.0243 m
-![Lateral Error](assets/results/junction_90/lateral_error_90.png)
-
-#### Steering angle
-![Steering Angle](assets/results/junction_90/steering_angle_90.png)
-
-#### Tracking error map
-![Error Map](assets/results/junction_90/tracking_error_map_90.png)
+Acceleration safety-clip count was 0 across all 16 scenarios, indicating the dynamics integration never produced unphysical accelerations even at saturation. The Hessian's minimum eigenvalue stayed at +1000 across all operating points, confirming numerical robustness of the QP construction.
 
 ---
 
-### Sine lane change — 5 m/s 
+## Regime Analysis
 
-Standard ADAS sinusoidal lane change. The controller tracks 
-well for the first 60 m before linearisation error accumulates 
-at sustained lateral oscillation — RMSE = 1.17 m overall.
+### Regime 1: Below-limit (sinusoidal at all tested speeds)
 
-> This is expected behaviour for a fixed-point linearised model.
-> A gain-scheduled or nonlinear MPC formulation would extend 
-> the stable operating range.
+<!-- TODO: GIF of sinusoidal lane change -->
+
+Peak lateral acceleration demand is ~3.3 m/s² at both vx=8 and vx=12 — below the planner's a_lat_max of 4.0 m/s². Both planners produce identical constant-velocity references (8.00 m/s or 12.00 m/s). Closed-loop trajectories are **bit-for-bit identical** between Mark 1 and Mark 2. This serves as a control case demonstrating that planner divergence in other scenarios arises specifically from binding velocity constraints.
+
+### Regime 2: Tire-friction-limited (long wavy highway, vx=12)
+
+<!-- TODO: GIF or side-by-side plot showing Mark 1 wandering off path while Mark 2 tracks cleanly -->
+
+At vx=12 with the wavy curvature, required lateral acceleration exceeds the friction limit. Mark 1 holds the commanded 12 m/s through curvature, causing the controller to demand more steering than δ_max can deliver and more lateral force than the front tires can produce:
+- Steering saturation: 22.5%
+- Front tire slip-clip activation: 6115 sub-steps (≈20% of the simulation)
+- RMSE_e_y: 2.525 m, max excursion: 7.05 m
+
+Mark 2's preview window detects the upcoming curvature and reduces velocity preemptively to a mean of 8.97 m/s. The vehicle stays in the linear tire regime:
+- Steering saturation: 0%
+- Tire clip activation: 0
+- RMSE_e_y: 0.594 m
+
+The 22.5% steering saturation and 20% tire saturation in Mark 1 are not coincidence — they are the same failure event seen from two angles. When the controller saturates trying to track the path, the tires saturate at almost the same rate. **Mark 2 prevents both by upstream velocity shaping.** This is the textbook argument for forward-looking velocity planning, demonstrated quantitatively.
+
+### Regime 3: Step-change geometry (90° junction at all speeds)
+
+<!-- TODO: GIF showing both planners on the 90° junction -->
+
+The 90° junction is a discrete corner — curvature transitions sharply rather than continuously. Here, Mark 2's preview-smoothing actively hurts:
+- The 70 m preview window starts the velocity reduction long before the corner
+- The position reference advances faster than the smoothed velocity profile expects
+- Position deviation reaches 12 m at corner entry (Mark 2, vx=12), versus 1.2 m for Mark 1
+- The controller fights to recover, saturating steering 14.9% and triggering 272 tire-slip events during the recovery
+
+Mark 1's local braking aligns with the corner geometry, hitting the corner at the right velocity and recovering quickly:
+- RMSE_e_y at vx=12: 0.943 m (Mark 1) vs 4.297 m (Mark 2) — **4.6× advantage for Mark 1**
+
+The lesson: **smoothing assumes continuous structure. On step-change geometry, smoothing is a mistake.**
+
+### Regime 4: Steering-authority-limited (aggressive wavy highway, vx=4)
+
+<!-- TODO: GIF or plot showing aggressive wavy path with both planners similar -->
+
+At very sharp curvature (peak ψ̇_ref = 1.27 rad/s), even reducing speed to 4 m/s leaves required steering angles at δ_max. The bottleneck is no longer tire forces or planner architecture — it is the steering rack itself. Both planners hit similar saturation rates (23.5% Mark 1, 21.6% Mark 2). RMSE differs by less than 0.12 m. Tire slip clips are 0 in both cases — at low vx, the tires never reach the friction limit because vy stays modest.
+
+This is the **actuator-limited regime**: when the limiting resource is steering authority, the planner cannot help, because no further velocity reduction would expand the steering range. Both planners produce comparable results because the bottleneck is in the actuator, not the velocity reference.
 
 ---
 
-## Test Suite
+## Numerical Properties
 
-Automated test suite with **71 tests across 4 modules:**
+The QP construction is numerically robust across the entire tested operating envelope:
 
-```bash
-pip install pytest pytest-cov
-pytest                    # run all tests
-pytest --cov=src          # with coverage report
-```
+- Hessian minimum eigenvalue stays at **+1000.18** across all 16 scenarios
+- A PSD projection clips eigenvalues to ≥ 1e-6 as a safety net; in practice it never activates because the Hessian is structurally positive definite
+- Hessian condition number ≈ 7000, comfortably within OSQP's stable range
+- Plant acceleration safety clips never activate (0 occurrences across 480,000 sub-steps total)
 
-| Module | Tests | What is validated |
-|--------|-------|-------------------|
-| `test_bicycle_model.py` | 14 | Matrix shape, finite values, physical consistency |
-| `test_mpc_controller.py` | 17 | Hessian PSD, constraint compliance, edge cases |
-| `test_speed_planner.py` | 16 | Curvature, speed limits, smoothing behaviour |
-| `test_simulator_error.py` | 24 | Geometric error projection, heading wrapping |
+---
+
+## Implementation Stack
+
+- **Language**: Python 3
+- **QP solver**: OSQP (via `qpsolvers`)
+- **Numerical**: NumPy, SciPy
+- **Logging**: stdlib `logging` with structured DEBUG/INFO levels
 
 ---
 
 ## Project Structure
 
 ```
-vehicle-mpc-controller/
+mpc-vehicle-control/
 ├── src/
-│   ├── config/
-│   │   └── mini_cooper_s_mark2.yaml     # Vehicle + MPC parameters
-│   ├── models/
-│   │   ├── dynamic_bicycle_model.py     # Linear prediction model
-│   │   └── nonlinear_plant.py           # High-fidelity plant
 │   ├── controllers/
-│   │   ├── mpc_controller.py            # QP-based MPC
-│   │   └── speed_planner/
-│   │       ├── speed_planner_mark1.py
-│   │       ├── speed_planner_mark2.py
-│   │       └── speed_planner_mark3.py
-│   ├── factories/
-│   │   ├── vehicle_factories.py
-│   │   └── controller_factories.py
+│   │   └── mpc_controller.py        # 4-state linear MPC with QP construction
+│   ├── core/
+│   │   └── plant.py                 # 6-state nonlinear bicycle plant
+│   ├── planners/
+│   │   ├── speed_planner_mark1.py   # Local-braking planner
+│   │   └── speed_planner_mark2.py   # Preview-based planner
 │   ├── simulation/
-│   │   └── simulator.py
-│   ├── trajectories/
-│   │   └── trajectory_selector.py
-│   ├── visualization/
-│   │   ├── animate.py
-│   │   └── analysis_plots.py
-│   └── utils/
-│       ├── config_loader.py
-│       ├── json_logger.py
-│       └── reporting.py
-├── assets/
-│   ├── mpc_system_architecture.png
-│   ├── mpc_control_loop.png
-│   └── results/
-│       └── sine_lane_change/
-│           ├── sine_lane_change_5m_s.gif
-│           ├── path_tracking_xy.png
-│           ├── lateral_error_ey.png
-│           ├── steering_angle.png
-│           └── error_map.png
-|       └── junction_90/  
-|           ├── junction_90_5_m_s.gif
-|           ├── path_tracking_90.png        
-|           ├── lateral_error_90.png
-|           ├── steering_angle_90.png
-|           └── tracking_error_map_90.png
-|
-├── runs/
-│   └── mini_baseline/
-├── tests/
-│   ├── conftest.py
-│   ├── test_bicycle_model.py
-│   ├── test_mpc_controller.py
-│   ├── test_speed_planner.py
-│   └── test_simulator_error.py
-├── pytest.ini
-├── main.py
-├── requirements.txt
-└── README.md
+│   │   └── simulator.py             # Closed-loop simulation harness
+│   └── config/
+│       ├── config.yaml
+│       └── trajectories.yaml
+├── docs/
+│   └── derivation.pdf               # Full plant model derivation, prediction-model simplification
+├── runs/                            # Per-scenario logs and plots
+└── main.py
 ```
 
 ---
 
-## Installation
+## Known Limitations and Future Work
+
+This is a research-grade implementation; production deployment would require addressing:
+
+1. **Linear tire model.** Uses constant cornering stiffness with hard slip-angle clip at ±0.35 rad. A Pacejka magic-formula model would capture the smooth saturation curve and friction-circle coupling between Fx and Fy.
+2. **Forward Euler discretization** in the prediction model requires a 6 m/s minimum vx for numerical stability. Switching to ZOH or trapezoidal would allow operation down to 1 m/s, removing the model-plant mismatch observed in the aggressive-wavy regime.
+3. **Static longitudinal acceleration constraint.** A dynamic constraint based on current state (Fyf, sin δ, ψ̇·ẏ, μg) was derived in the project documentation but not implemented in the controller.
+4. **Hybrid speed planner.** The regime analysis suggests neither pure local-braking nor pure preview-shaping is universally optimal. A hybrid that uses preview-smoothing on continuous curvature and step-aligned braking near discrete corners would generalize across regimes.
+5. **No friction-circle awareness.** Lateral and longitudinal forces are decoupled in both plant and controller. Real vehicles share a finite tire force budget between the two.
+6. **No state estimation layer.** The controller assumes perfect state knowledge. A Kalman filter / particle filter layer would be needed for real sensor data.
+
+---
+
+## Reproducing the Results
 
 ```bash
-git clone https://github.com/mahesaputranata/vehicle-mpc-controller.git
-cd vehicle-mpc-controller
 pip install -r requirements.txt
+python main.py --config src/config/config.yaml --trajectory long_wavy_highway --vx 12 --planner model_2
 ```
 
-**Requirements:** Python 3.10+, NumPy, SciPy, qpsolvers\[osqp\], PyYAML, Matplotlib
+Each run produces a structured log under `runs/<scenario>/` with the diagnostic counters and analysis table shown above.
 
 ---
 
-## Usage
+## Author
 
-```bash
-python main.py
-```
-
-Configuration is loaded from `src/config/mini_cooper_s_mark2.yaml`. To switch trajectory, speed planner version, or vehicle parameters, edit the YAML directly — no code changes required.
+<!-- TODO: Your name, contact, link to LinkedIn -->
 
 ---
 
-## Relevance to Automotive Industry
+## Acknowledgments
 
-| This project | Industry equivalent |
-|---|---|
-| Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) |
-| Model-plant mismatch architecture | HIL (Hardware-in-the-Loop) validation setup |
-| Speed planner with curvature preview | Predictive cruise control / speed profile planning |
-| Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software |
-| Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) |
-| JSON run logging | Data logging for test validation and regression analysis |
-| 71-test automated suite | Software validation — ISO 26262 spirit |
+<!-- TODO: Anyone you want to credit — supervisor, friends who helped, etc. -->
 
 ---
 
