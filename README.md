@@ -12,7 +12,24 @@ A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, 
 
 > Implemented and evaluated using a Mini Cooper S (F56)-inspired parameter set. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
 
-<!-- TODO: Insert hero GIF — preferably the long wavy highway at vx=12, mark 1 vs mark 2 side-by-side, showing tracking behavior -->
+<table>
+  <tr>
+    <th>Mark 1 — Local-Braking Planner</th>
+    <th>Mark 2 — Preview-Based Planner</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy__model-1__12mps.gif" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/long_wavy_inter_model_2/animation__long-wavy__model-2__12mps.gif" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>RMSE e_y = 2.525 m</b><br>Steering saturation: 22.5%</td>
+    <td align="center"><b>RMSE e_y = 0.594 m</b><br>Steering saturation: 0.0%</td>
+  </tr>
+</table>
 
 ---
 
