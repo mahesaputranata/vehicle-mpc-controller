@@ -522,4 +522,4 @@ Bachelor of Engineering in Electrical Engineering — University of Duisburg-Ess
 Research Assistant, Digital Signal Processing Group, UDE
 
 
-[LinkedIn](https://linkedin.com/in/mahesaputranata) · [GitHub](https://github.com/mahesaputranata)
+[LinkedIn](https://linkedin.com/in/mahesa-putranata) · [GitHub](https://github.com/mahesaputranata)
