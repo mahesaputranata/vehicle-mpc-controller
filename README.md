@@ -55,12 +55,30 @@ This regime analysis motivates a **hybrid or trajectory-aware planner**, since n
 ## System Architecture
 
 <!-- TODO: Insert architecture diagram showing the two-model structure: 6-state plant ↔ projection ↔ 4-state MPC -->
-
 The system uses two distinct vehicle models for two distinct purposes:
 
-- **Plant model** (`nonlinear_plant.py`): 6-state nonlinear bicycle model in body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as the higher-fidelity simulation plant. Trigonometric coupling, body-frame Coriolis terms, and global-frame position kinematics are fully nonlinear. Tire forces use linear cornering stiffness with slip-angle saturation at ±0.35 rad to approximate the friction-limit cutoff.
+- **Plant model** (`nonlinear_plant.py`) — 6-state nonlinear bicycle model in 
+  body + global frame. State: `[ẋ, ẏ, ψ, ψ̇, X, Y]`. Used as ground-truth 
+  simulation. Trigonometric coupling on δ and ψ, body-frame Coriolis terms 
+  (ψ̇·ẏ, ψ̇·ẋ), and global-frame position kinematics are fully nonlinear. 
+  Tire forces use linear cornering stiffness with slip-angle saturation at 
+  ±0.35 rad as a coarse stand-in for the friction-limit cutoff (a full 
+  Pacejka model is left as future work). Integrated with 30 forward-Euler 
+  sub-steps per control period for accuracy beyond the 20 ms control rate.
 
-- **Prediction model** (`mpc_controller.py:lateral_error_model_discrete`): 4-state linear bicycle model in error frame. State: `[e_y, vy, e_ψ, r]`. Single input δ. Discretized by forward Euler at Ts = 20 ms. Used inside the QP for prediction over a horizon of 75 steps.
+- **Prediction model** (`mpc_controller.py:lateral_error_model_discrete`) — 
+  4-state linear bicycle model in error frame. State: `[e_y, vy, e_ψ, r]`, 
+  single input δ. Forward Euler discretization at Ts = 20 ms, prediction 
+  horizon of 75 steps (1.5 s). Operating in error coordinates means the 
+  controller solves the same regulation problem (drive errors to zero) 
+  regardless of where the vehicle is on the path — the path geometry is 
+  absorbed into the projection step rather than into the model itself.
+
+The two models are connected by a projection step at every timestep:
+
+    plant 6-state ──▶ project to error coords ──▶ 4-state MPC ──▶ δ command
+         ▲                                                          │
+         └──────────── plant integrates δ ◀────────────────────────┘
 
 At each timestep, the plant's 6-state is projected into 4-state error coordinates via the path-relative transformation:
 ```
