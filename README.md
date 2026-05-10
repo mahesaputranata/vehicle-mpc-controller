@@ -1,7 +1,5 @@
 # Model Predictive Control for Vehicle Lateral Trajectory Tracking
 
-A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, with comparative regime analysis across four trajectory types and two speed-planning architectures.
-
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-Active-brightgreen)
@@ -10,6 +8,7 @@ A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, 
 ---
 # Overview
 
+A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, with comparative regime analysis across four trajectory types and two speed-planning architectures.
 > Implemented and evaluated using a Mini Cooper S (F56)-inspired parameter set. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
 
 <table>
