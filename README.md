@@ -256,8 +256,15 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 
 ## Relevance to Automotive Industry 
 
-| This project | Industry equivalent | |---|---| | Linear bicycle model + QP MPC | ADAS lateral controller (lane centring, lane change assist) | | Model-plant mismatch architecture | Inspired by SIL/HIL-style validation workflows| | Speed planner with curvature preview | Predictive cruise control / speed profile planning | | Constraint handling (δ, Δδ, a) | Actuator safety limits in production ECU software | | Config-driven parameterisation | Variant management in automotive software (AUTOSAR-adjacent) | | JSON run logging | Data logging for test validation and regression analysis | | 71-test automated suite | Regression testing and controller validation workflow |
-
+| Project Implementation | Industry Equivalent | Functional Context |
+| :--- | :--- | :--- |
+| **Linear Bicycle Model + QP MPC** | ADAS Lateral Controller | Lane Centering (LKA) & Lane Change Assist (LCA) |
+| **Model-Plant Mismatch** | SIL/HIL Validation | Robustness testing against unmodeled dynamics |
+| **Curvature Preview Planner** | Predictive Cruise Control | Speed profiling based on horizon map data (PCC) |
+| **Constraint Handling ($\delta, \Delta\delta, a$)** | Actuator Safety Layer | Enforcing physical limits within production ECU software |
+| **Config-Driven Parameterization** | Variant Management | AUTOSAR-adjacent calibration and software versioning |
+| **JSON Telemetry Logging** | Data Analytics Pipeline | In-vehicle data logging for KPI & regression analysis |
+| **71-Test Automated Suite** | V&V Workflow | Regression testing for ISO 26262 functional safety |
 ---
 
 ## Author
