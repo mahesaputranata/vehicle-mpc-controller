@@ -55,7 +55,7 @@ This regime analysis motivates a **hybrid or trajectory-aware planner**, since n
 ## System Architecture
 
 <p align="center">
-  <img src="assets/closed_loop_architecture.svg" width="500">
+  <img src="assets/closed_loop_architecture.svg" width="350">
 </p>
 
 <p align="center">
