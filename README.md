@@ -36,7 +36,7 @@ A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, 
 
 Two velocity-planning variants were compared on the same MPC controller and the same nonlinear plant:
 
-- **Mark 1**: local-braking planner (slows down at curvature peaks)
+- **Mark 1:** instantaneous curvature-based planner (no preview lookahead, light smoothing α=0.3)
 - **Mark 2**: preview-based planner (smooths velocity over a 70 m lookahead window)
 
 The comparison reveals that **neither planner is universally superior**. The right choice depends on trajectory characteristics:
@@ -70,9 +70,11 @@ The system uses two distinct vehicle models for two distinct purposes:
 
 The two models are connected by a projection step at every timestep:
 
-    plant 6-state ──▶ project to error coords ──▶ 4-state MPC ──▶ δ command
-         ▲                                                          │
-         └──────────── plant integrates δ ◀─────────────────────────┘
+```
+plant 6-state ──▶ project to error coords ──▶ 4-state MPC ──▶ δ command
+     ▲                                                          │
+     └──────────── plant integrates δ ◀─────────────────────────┘
+```
 
 At each timestep, the plant's 6-state is projected into 4-state error coordinates via the path-relative transformation:
 ```
@@ -417,6 +419,8 @@ The QP construction is numerically robust across the entire tested operating env
 - **QP solver**: OSQP (via `qpsolvers`)
 - **Numerical**: NumPy, SciPy
 - **Logging**: stdlib `logging` with structured DEBUG/INFO levels
+- **Testing**: pytest with 71 unit and integration tests
+- **Visualization**: matplotlib
 
 ---
 
@@ -536,7 +540,7 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 | **Constraint Handling (δ, Δδ, a)** | Actuator Safety Layer | Enforcing actuator and safety-related limits in vehicle-control software |
 | **Config-Driven Parameterization** | Variant Management | AUTOSAR-adjacent calibration and software versioning |
 | **JSON Telemetry Logging** | Data Analytics Pipeline | In-vehicle data logging for KPI & regression analysis |
-| 71-Test Automated Suite | V&V Workflow | Regression testing and controller validation |
+| **71-Test Automated Suite** | V&V Workflow | Regression testing and controller validation |
 ---
 
 ## Author
