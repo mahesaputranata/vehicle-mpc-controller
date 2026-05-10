@@ -144,11 +144,11 @@ This scenario represents the below-limit regime.
 
 <table>
   <tr>
-    <th>Mark 1 — Local-Braking Planner</th>
+    <th width="700">Mark 1 — Local-Braking Planner</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/sine_wave_model_1/animation__sine-wave__model-1__default__8mps.gif" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/sine_wave_model_1/animation__sine-wave__model-1__default__8mps.gif" width="700">
     </td>
   </tr>
 </table>
@@ -157,11 +157,11 @@ This scenario represents the below-limit regime.
 
 <table>
   <tr>
-    <th>Mark 1</th>
+    <th width="700">Mark 1</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/sine_wave_model_1/path-tracking__sine-wave__model-1__default__8mps.png" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/sine_wave_model_1/path-tracking__sine-wave__model-1__default__8mps.png" width="700">
     </td>
   </tr>
 </table>
@@ -170,11 +170,11 @@ This scenario represents the below-limit regime.
 
 <table>
   <tr>
-    <th>Mark 1</th>
+    <th width="700">Mark 1</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/sine_wave_model_1/error-map__sine-wave__model-1__default__8mps.png" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/sine_wave_model_1/error-map__sine-wave__model-1__default__8mps.png" width="700">
     </td>
   </tr>
 </table>
