@@ -215,8 +215,6 @@ Peak lateral acceleration demand is ~3.3 m/s² at both vx=8 and vx=12 — below 
 
 ### Regime 2: Tire-friction-limited (long wavy highway, vx=12)
 
-### Long Wavy Highway — 12 m/s
-
 Same MPC controller and nonlinear plant, different speed planner.
 
 <table>
@@ -392,7 +390,7 @@ This scenario represents the steering-authority-limited regime.
 </table>
 
 <p align="center">
-  <sub><i>Only Mark 2 is shown — at this curvature and speed, both planners produce bit-for-bit identical references and trajectories.</i></sub>
+  <sub><i>Only Only Mark 2 is shown — at this curvature and speed both planners hit similar steering saturation (~22%) and produce comparable RMSE (1.28 vs 1.16). The bottleneck is steering authority, not velocity reference.</i></sub>
 </p>
 
 
