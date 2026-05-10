@@ -397,10 +397,10 @@ This is the **actuator-limited regime**: when the limiting resource is steering 
 
 The QP construction is numerically robust across the entire tested operating envelope:
 
-- Hessian minimum eigenvalue stays at **+1000.18** across all 16 scenarios
+- Hessian minimum eigenvalue stays at **+1000.18** across all 14 scenarios
 - A PSD projection clips eigenvalues to ≥ 1e-6 as a safety net; in practice it never activates because the Hessian is structurally positive definite
 - Hessian condition number ≈ 7000, comfortably within OSQP's stable range
-- Plant acceleration safety clips never activate (0 occurrences across 480,000 sub-steps total)
+- Plant acceleration safety clips never activate (0 occurrences across 420,000 sub-steps total)
 
 ---
 
@@ -446,21 +446,37 @@ vehicle-mpc-controller/
 │   │   ├── animate.py
 │   │   └── analysis_plots.py
 ├── assets/
-│   ├── mpc_system_architecture.png
-│   ├── mpc_control_loop.png
+│   ├── closed_loop_architecture.svg
 │   └── results/
-│       └── sine_lane_change/
-│           ├── sine_lane_change_5m_s.gif
-│           ├── path_tracking_xy.png
-│           ├── lateral_error_ey.png
-│           ├── steering_angle.png
-│           └── error_map.png
-|       └── junction_90/  
-|           ├── junction_90_5_m_s.gif
-|           ├── path_tracking_90.png        
-|           ├── lateral_error_90.png
-|           ├── steering_angle_90.png
-|           └── tracking_error_map_90.png
+│       ├── sine_wave_model_1/
+│       │   ├── animation__sine-wave__model-1__default__8mps.gif
+│       │   ├── path-tracking__sine-wave__model-1__default__8mps.png
+│       │   └── error-map__sine-wave__model-1__default__8mps.png
+│       │
+│       ├── long_wavy_inter_model_1/
+│       │   ├── animation__long-wavy__model-1__12mps.gif
+│       │   ├── path-tracking__long-wavy__model-1__12mps.png
+│       │   └── error-map__long-wavy__model-1__12mps.png
+│       │
+│       ├── long_wavy_inter_model_2/
+│       │   ├── animation__long-wavy__model-2__12mps.gif
+│       │   ├── path-tracking__long-wavy__model-2__12mps.png
+│       │   └── error-map__long-wavy__model-2__12mps.png
+│       │
+│       ├── 90_junction_model_1/
+│       │   ├── animation__90-junction__model-1__default__8mps.gif
+│       │   ├── path-tracking__90-junction__model-1__default__8mps.png
+│       │   └── error-map__90-junction__model-1__default__8mps.png
+│       │
+│       ├── 90_junction_model_2/
+│       │   ├── animation__90-junction__model-2__default__8mps.gif
+│       │   ├── path-tracking__90-junction__model-2__default__8mps.png
+│       │   └── error-map__90-junction__model-2__default__8mps.png
+│       │
+│       └── long_wavy_aggressive_model_2/
+│           ├── animation__long-wavy__model-2__aggressive__4mps.gif
+│           ├── path-tracking__long-wavy__model-2__aggressive__4mps.png
+│           └── error-map__long-wavy__model-2__aggressive__4mps.png
 |
 ├── runs/
 │   └── mini_baseline/
@@ -493,9 +509,11 @@ This is a research-grade implementation; production deployment would require add
 
 ## Reproducing the Results
 
-```bash
 pip install -r requirements.txt
-```
+python main.py --config src/config/mini_cooper_s_mark2.yaml \
+               --trajectory long_wavy_highway \
+               --vx 12 \
+               --planner model_2
 
 Each run produces a structured log under `runs/<scenario>/` with the diagnostic counters and analysis table shown above.
 
