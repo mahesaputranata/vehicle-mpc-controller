@@ -1,97 +1,152 @@
+# src/trajectories/trajectory_selector.py
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
 import numpy as np
-from src.trajectories.trajectory_generator import sine_lane_change, constant_zero, wavy_circle, wavy_oval, long_wavy_highway, track_3_time, smooth_long_turn, smooth_near_right_turn, right_angle_junction, square_track
+import yaml
 
-def select_trajectory(cfg, T_end, Ts, vx):
-    t = np.arange(0, T_end + Ts, Ts)
-    sim_cfg = cfg["sim"]
-    traj = sim_cfg["trajectory"]
+from src.trajectories.trajectory_generator import (
+    sine_lane_change,
+    constant_zero,
+    long_wavy_highway,
+    right_angle_junction,
+)
 
-    if traj == "sine_lane_change":
+
+LOGGER = logging.getLogger(__name__)
+
+
+def _load_yaml(path: str | Path) -> dict[str, Any]:
+    path = Path(path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"Trajectory library file not found: {path}")
+
+    with path.open("r", encoding="utf-8") as file:
+        data = yaml.safe_load(file)
+
+    if data is None:
+        return {}
+
+    if not isinstance(data, dict):
+        raise TypeError(f"Expected YAML dictionary in {path}, got {type(data).__name__}")
+
+    return data
+
+
+def _resolve_trajectory_params(
+    cfg: dict[str, Any],
+) -> tuple[str, str, dict[str, Any]]:
+    trajectory_cfg = cfg.get("trajectory", {})
+
+    trajectory_type = trajectory_cfg.get("type")
+    preset_name = trajectory_cfg.get("preset", "default")
+    library_path = trajectory_cfg.get("library_path", "src/config/trajectories.yaml")
+
+    if not trajectory_type:
+        raise KeyError("Missing cfg['trajectory']['type'].")
+
+    library = _load_yaml(library_path)
+
+    if trajectory_type not in library:
+        valid_types = ", ".join(library.keys())
+        raise ValueError(
+            f"Unknown trajectory type {trajectory_type!r}. "
+            f"Available types: {valid_types}"
+        )
+
+    if preset_name not in library[trajectory_type]:
+        valid_presets = ", ".join(library[trajectory_type].keys())
+        raise ValueError(
+            f"Unknown preset {preset_name!r} for trajectory {trajectory_type!r}. "
+            f"Available presets: {valid_presets}"
+        )
+
+    params = library[trajectory_type][preset_name]
+
+    if params is None:
+        params = {}
+
+    if not isinstance(params, dict):
+        raise TypeError(
+            f"Trajectory preset must be a dictionary. "
+            f"Got {type(params).__name__} for {trajectory_type}.{preset_name}."
+        )
+
+    return trajectory_type, preset_name, params
+
+
+def _use_vx_when_none(value: Any, vx: float) -> Any:
+    """
+    Let YAML use null to mean: use sim.vx.
+    """
+    return vx if value is None else value
+
+
+def select_trajectory(
+    cfg: dict[str, Any],
+    T_end: float,
+    Ts: float,
+    vx: float,
+):
+    t = np.arange(0.0, T_end + Ts, Ts)
+
+    trajectory_type, preset_name, params = _resolve_trajectory_params(cfg)
+
+    LOGGER.info(
+        "Selected trajectory: %s | preset: %s",
+        trajectory_type,
+        preset_name,
+    )
+    LOGGER.debug("Trajectory parameters: %s", params)
+
+    if trajectory_type == "sine_lane_change":
         psi_ref, X_ref, Y_ref = sine_lane_change(
             t,
-            amp=sim_cfg.get("traj_amp", 3.0),
-            period=sim_cfg.get("traj_period", 6.0),
-            X_speed=vx
+            amp=params.get("amp", 3.0),
+            period=params.get("period", 6.0),
+            X_speed=_use_vx_when_none(params.get("X_speed"), vx),
         )
-    elif traj == "track_3_time":
-        L = sim_cfg.get("traj_length", 250.0)
-        psi_ref, X_ref, Y_ref = track_3_time(t, vx, L=L)
-    elif traj == "constant_zero":
-        psi_ref, X_ref, Y_ref = constant_zero(t, X_speed=vx)
-    elif traj == "wavy_circle":
-        psi_ref, X_ref, Y_ref = wavy_circle(
+
+
+    elif trajectory_type == "constant_zero":
+        psi_ref, X_ref, Y_ref = constant_zero(
             t,
-            R=sim_cfg.get("wc_radius", 30.0),
-            wave_amp=sim_cfg.get("wc_amp", 3.0),
-            harmonics=sim_cfg.get("wc_harmonics", 5),
-            laps=sim_cfg.get("wc_laps", 1),
-            center=tuple(sim_cfg.get("wc_center", (0.0, 0.0))),
-            clockwise=bool(sim_cfg.get("wc_clockwise", False)),
+            X_speed=_use_vx_when_none(params.get("X_speed"), vx),
         )
-    elif traj == "wavy_oval":
-        psi_ref, X_ref, Y_ref = wavy_oval(
-            t,
-            a=sim_cfg.get("wo_a", 120.0),
-            b=sim_cfg.get("wo_b", 60.0),
-            amp=sim_cfg.get("wo_amp", 6.0),
-            harmonics=sim_cfg.get("wo_harmonics", 3),
-            laps=sim_cfg.get("wo_laps", 1),
-            center=tuple(sim_cfg.get("wo_center", (0.0, 0.0))),
-            clockwise=bool(sim_cfg.get("wo_clockwise", False)),
-        )
-    elif traj == "long_wavy_highway":
+
+
+    elif trajectory_type == "long_wavy_highway":
         psi_ref, X_ref, Y_ref = long_wavy_highway(
             t,
-            total_length=sim_cfg.get("lwh_total_length", None),
-            base_speed=sim_cfg.get("lwh_base_speed", vx),
-            A1=sim_cfg.get("lwh_A1", 3.0),
-            L1=sim_cfg.get("lwh_L1", 60.0),
-            A2=sim_cfg.get("lwh_A2", 1.5),
-            L2=sim_cfg.get("lwh_L2", 25.0),
-            A3=sim_cfg.get("lwh_A3", 0.7),
-            L3=sim_cfg.get("lwh_L3", 12.0),
-            phi2=sim_cfg.get("lwh_phi2", 0.6),
-            phi3=sim_cfg.get("lwh_phi3", 1.7),
+            total_length=params.get("total_length"),
+            base_speed=_use_vx_when_none(params.get("base_speed"), vx),
+            A1=params.get("A1", 3.0),
+            L1=params.get("L1", 60.0),
+            A2=params.get("A2", 1.5),
+            L2=params.get("L2", 25.0),
+            A3=params.get("A3", 0.7),
+            L3=params.get("L3", 12.0),
+            phi2=params.get("phi2", 0.6),
+            phi3=params.get("phi3", 1.7),
         )
-    elif traj == "smooth_long_turn":
-        psi_ref, X_ref, Y_ref = smooth_long_turn(
-            t,
-            X_speed=sim_cfg.get("slt_speed", vx),
-            L_turn=sim_cfg.get("slt_length", 40.0),
-            y_final=sim_cfg.get("slt_y_final", 8.0),
-            y0=sim_cfg.get("slt_y0", 0.0),
-            hold_after=bool(sim_cfg.get("slt_hold_after", True)),
-        )
-    elif traj == "smooth_near_right_turn":
-        psi_ref, X_ref, Y_ref = smooth_near_right_turn(
-            t,
-            vx=vx,
-            theta_deg=sim_cfg.get("snrt_theta_deg", 10.0),
-            L_pre=sim_cfg.get("snrt_L_pre", 80.0),
-            L_turn=sim_cfg.get("snrt_L_turn", 80.0),
-            L_post=sim_cfg.get("snrt_L_post", 80.0),
-            clockwise=bool(sim_cfg.get("snrt_clockwise", False)),
-        )
-    elif traj == "junction_90":
+
+
+    elif trajectory_type == "junction_90":
         psi_ref, X_ref, Y_ref = right_angle_junction(
             t,
-            vx=sim_cfg.get("vx", 10.0),
-            L_pre=sim_cfg.get("j90_L_pre", 25.0),
-            R=sim_cfg.get("j90_R", 8.0),
-            L_post=sim_cfg.get("j90_L_post", 25.0),
-            clockwise=bool(sim_cfg.get("j90_clockwise", False)),
-        )
-    elif traj == "square_track":
-        psi_ref, X_ref, Y_ref = square_track(
-            t,
-            vx=sim_cfg.get("vx", vx),
-            L_straight=sim_cfg.get("sq_L_straight", 40.0),
-            R=sim_cfg.get("sq_R", 8.0),
-            laps=sim_cfg.get("sq_laps", 1),
-            clockwise=bool(sim_cfg.get("sq_clockwise", False)),
+            vx=_use_vx_when_none(params.get("vx"), vx),
+            L_pre=params.get("L_pre", 25.0),
+            R=params.get("R", 8.0),
+            L_post=params.get("L_post", 25.0),
+            clockwise=bool(params.get("clockwise", False)),
         )
 
     else:
-        raise ValueError(f"Unknown trajectory: {traj}")
+        raise ValueError(f"Unhandled trajectory type: {trajectory_type!r}")
 
     return t, psi_ref, X_ref, Y_ref

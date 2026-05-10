@@ -1,218 +1,367 @@
 # src/main.py
+
+from __future__ import annotations
+
+import argparse
+import logging
+from pathlib import Path
+from typing import Any, Callable
+
 import numpy as np
+
 from src.utils.config_loader import load_config
 
-## Model
-# dynamic bicycle model
-from src.models.dynamic_bicycle_model import LinearBicycleModel
-
-# non-linear model
+# Model
 from src.models.nonlinear_plant import NonlinearPlant
 
-# vehicle parameter
+# Vehicle
 from src.factories.vehicle_factories import build_vehicle
 
-## Controller
-# mpc
+# Controller
 from src.factories.controller_factories import build_mpc
 
-# speed planner
+# Speed planner
 from src.controllers.speed_planner.speed_planner_mark1 import generate_speed_profile_mark_1
 from src.controllers.speed_planner.speed_planner_mark2 import generate_speed_profile_mark_2
-from src.controllers.speed_planner.speed_planner_mark3 import generate_speed_profile_mark_3
 
-## Trejectories
+# Trajectories
 from src.trajectories.trajectory_selector import select_trajectory
 
-## Simulation
+# Simulation
 from src.simulation.simulator import Simulator
 
-## Visualization
-# animation
+# Visualization
 from src.visualization.animate import animate_results
-
-# analysis plots
 from src.visualization.analysis_plots import plot_mpc_analysis
 
-## Utils
-# json logger
+# Utils
 from src.utils.json_logger import save_run_json
-
-# reporting summary
 from src.utils.reporting import print_analysis_summary
 
-def main():
-    # 1) load configs
-    cfg = load_config("src/config/mini_cooper_s_mark2.yaml")
 
-    # 2) Vehicle + model + plant
+LOGGER = logging.getLogger(__name__)
+
+
+def setup_logging(log_level: str = "INFO") -> None:
+    logging.basicConfig(
+        level=getattr(logging, log_level.upper(), logging.INFO),
+        format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+    logging.getLogger("matplotlib").setLevel(logging.WARNING)
+    logging.getLogger("matplotlib.font_manager").setLevel(logging.WARNING)
+    logging.getLogger("PIL").setLevel(logging.WARNING)
+
+
+def log_trajectory_debug(
+    cfg: dict[str, Any],
+    t: np.ndarray,
+    psi_ref: np.ndarray,
+    x_ref: np.ndarray,
+    y_ref: np.ndarray,
+) -> None:
+    """Log trajectory statistics for debugging."""
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+
+    dx_ref = np.diff(x_ref)
+
+    LOGGER.debug("=== TRAJECTORY GENERATION ===")
+    LOGGER.debug("Trajectory type        : %s", cfg["trajectory"]["type"])
+    LOGGER.debug("vx config              : %.3f", cfg["sim"]["vx"])
+    LOGGER.debug("T_end                  : %.3f", cfg["sim"]["T_end"])
+    LOGGER.debug("Ts                     : %.3f", cfg["mpc"]["Ts"])
+    LOGGER.debug(
+        "Expected vx*T_end      : %.3f",
+        cfg["sim"]["vx"] * cfg["sim"]["T_end"],
+    )
+    LOGGER.debug("t range                : [%.3f, %.3f]", t[0], t[-1])
+    LOGGER.debug("len(t)                 : %d", len(t))
+    LOGGER.debug("X_ref min/max          : [%.3f, %.3f]", np.min(x_ref), np.max(x_ref))
+    LOGGER.debug("Y_ref min/max          : [%.3f, %.3f]", np.min(y_ref), np.max(y_ref))
+    LOGGER.debug("psi_ref min/max        : [%.3f, %.3f]", np.min(psi_ref), np.max(psi_ref))
+    LOGGER.debug("sum(diff(X_ref))       : %.3f", np.sum(dx_ref))
+
+
+def log_speed_profile_debug(
+    x_dot_ref: np.ndarray,
+    ts: float,
+) -> None:
+    """Log speed profile statistics for debugging."""
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+
+    LOGGER.debug("=== SPEED PROFILE ===")
+    LOGGER.debug("x_dot_ref min/max      : [%.3f, %.3f]", np.min(x_dot_ref), np.max(x_dot_ref))
+    LOGGER.debug("x_dot_ref mean         : %.3f", np.mean(x_dot_ref))
+    LOGGER.debug("Approx distance by int : %.3f", np.sum(x_dot_ref) * ts)
+
+
+def log_simulation_debug(
+    x: np.ndarray,
+    u: np.ndarray,
+) -> None:
+    """Log simulator output statistics for debugging."""
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+
+    LOGGER.debug("=== SIMULATION OUTPUT ===")
+    LOGGER.debug("X shape                : %s", x.shape)
+    LOGGER.debug("U shape                : %s", u.shape)
+
+    if x.shape[1] >= 6:
+        LOGGER.debug("X_actual min/max       : [%.3f, %.3f]", np.min(x[:, 4]), np.max(x[:, 4]))
+        LOGGER.debug("Y_actual min/max       : [%.3f, %.3f]", np.min(x[:, 5]), np.max(x[:, 5]))
+        LOGGER.debug("psi_actual min/max     : [%.3f, %.3f]", np.min(x[:, 2]), np.max(x[:, 2]))
+        LOGGER.debug("x_dot_actual min/max   : [%.3f, %.3f]", np.min(x[:, 0]), np.max(x[:, 0]))
+        LOGGER.debug("Approx actual distance : %.3f", x[-1, 4] - x[0, 4])
+
+
+def log_animation_debug(
+    meta: dict[str, Any],
+    x: np.ndarray,
+    x_ref: np.ndarray,
+) -> None:
+    """Log animation input statistics."""
+    if not LOGGER.isEnabledFor(logging.DEBUG):
+        return
+
+    LOGGER.debug("=== ANIMATION INPUT ===")
+    LOGGER.debug("meta keys              : %s", list(meta.keys()))
+    LOGGER.debug("meta vx                : %s", meta.get("vx"))
+    LOGGER.debug("meta Ts                : %s", meta.get("Ts"))
+    LOGGER.debug("X_ref max for plot     : %.3f", np.max(x_ref))
+    LOGGER.debug("X actual max for plot  : %.3f", np.max(x[:, 4]))
+
+
+def generate_speed_profile(
+    cfg: dict[str, Any],
+    veh: Any,
+    psi_ref: np.ndarray,
+    x_ref: np.ndarray,
+    y_ref: np.ndarray,
+) -> np.ndarray:
+    """
+    Generate the reference longitudinal speed profile.
+
+    This function centralizes the braking/speed-planning logic and avoids
+    large if/elif blocks inside main().
+    """
+    mode = cfg["speed_planner"]["model"]
+    v_nominal = cfg["sim"]["vx"]
+
+    planner_kwargs: dict[str, dict[str, Any]] = {
+        "model_1": {
+            "v_nominal": v_nominal,
+            "a_lat_max": 4.0,
+            "smoothing_alpha": 0.3,
+        },
+        "model_2": {
+            "v_nominal": v_nominal,
+            "a_lat_max": 4.0,
+            "preview_distance": 70.0,
+            "smoothing_alpha": 0.1,
+        },
+    }
+
+    planners: dict[str, Callable[..., np.ndarray]] = {
+        "model_1": generate_speed_profile_mark_1,
+        "model_2": generate_speed_profile_mark_2,
+    }
+
+    if mode not in planners:
+        valid_modes = ", ".join(planners.keys())
+        raise ValueError(
+            f"Unsupported speed planner model: {mode!r}. "
+            f"Expected one of: {valid_modes}."
+        )
+
+    LOGGER.info("Using speed planner: %s", mode)
+
+    vx_profile = planners[mode](
+        psi_ref,
+        x_ref,
+        y_ref,
+        **planner_kwargs[mode],
+    )
+
+    # Avoid singularities or unstable low-speed behavior in the MPC/model.
+    min_speed = cfg.get("speed_planner", {}).get("min_speed", 1.0)
+    vx_profile = np.maximum(vx_profile, min_speed)
+
+    return vx_profile
+
+
+def run_simulation(config_path: str | Path) -> None:
+    """
+    Run the full MPC vehicle simulation pipeline.
+
+    Parameters
+    ----------
+    config_path:
+        Path to the YAML configuration file.
+    """
+    LOGGER.info("Loading config from %s", config_path)
+    cfg = load_config(str(config_path))
+
+    LOGGER.info("Building vehicle model and nonlinear plant")
     veh = build_vehicle(cfg)
-    model = LinearBicycleModel(veh, Ts=cfg["mpc"]["Ts"])
     plant = NonlinearPlant(veh, Ts=cfg["mpc"]["Ts"])
 
-    # 3) Build MPC
+    LOGGER.info("Building MPC controller")
     mpc = build_mpc(cfg, veh)
 
-    # 4) Trajectory 
-    t, psi_ref, X_ref, Y_ref = select_trajectory(
+    LOGGER.info("Generating reference trajectory")
+    t, psi_ref, x_ref, y_ref = select_trajectory(
         cfg,
         cfg["sim"]["T_end"],
         cfg["mpc"]["Ts"],
-        cfg["sim"]["vx"]
+        cfg["sim"]["vx"],
     )
 
-    # (debug)
-    # DEBUG 1: trajectory generation
-    print("\n=== DEBUG: TRAJECTORY GENERATION ===")
-    print(f"trajectory type        : {cfg['sim']['trajectory']}")
-    print(f"vx config              : {cfg['sim']['vx']}")
-    print(f"T_end                  : {cfg['sim']['T_end']}")
-    print(f"Ts                     : {cfg['mpc']['Ts']}")
-    print(f"expected vx*T_end      : {cfg['sim']['vx'] * cfg['sim']['T_end']:.3f}")
+    log_trajectory_debug(cfg, t, psi_ref, x_ref, y_ref)
 
-    print(f"t range                : [{t[0]:.3f}, {t[-1]:.3f}]")
-    print(f"len(t)                 : {len(t)}")
-
-    print(f"X_ref min/max          : [{np.min(X_ref):.3f}, {np.max(X_ref):.3f}]")
-    print(f"Y_ref min/max          : [{np.min(Y_ref):.3f}, {np.max(Y_ref):.3f}]")
-    print(f"psi_ref min/max        : [{np.min(psi_ref):.3f}, {np.max(psi_ref):.3f}]")
-
-    dx_ref = np.diff(X_ref)
-    print(f"sum(diff(X_ref))       : {np.sum(dx_ref):.3f}")
-
-    # 5) Breaking logic
-    speed_planner_mode = cfg["speed_planner"]["model"]
-
-    if speed_planner_mode == "model_1":
-        # Speed planner mark 1
-        vx_profile_preview = generate_speed_profile_mark_1(
-            psi_ref,
-            X_ref,
-            Y_ref,
-            v_nominal=cfg["sim"]["vx"],
-            a_lat_max=6.0,          
-            smoothing_alpha=0.3
-        )
-    elif speed_planner_mode == "model_2":
-        # Speed planner mark 2
-        vx_profile_preview = generate_speed_profile_mark_2(
-            psi_ref,
-            X_ref,
-            Y_ref,
-            v_nominal=cfg["sim"]["vx"],
-            a_lat_max=6.0,
-            preview_distance=70.0,   
-            smoothing_alpha=0.1
-        )
-    elif speed_planner_mode == "model_3":
-        # Speed planner mark 3
-        vx_profile_preview = generate_speed_profile_mark_3(
-        psi_ref,
-        X_ref,
-        Y_ref,
-        v_nominal=cfg["sim"]["vx"],
-        a_lat_max=4.0,
-        preview_distance=70.0,
-        smoothing_alpha=0.25,
-        wheelbase=veh.lf + veh.lr,
-        delta_max=cfg["mpc"]["delta_max"],
-        a_brake_max=6.0,
-        a_acc_max=2.0,
+    LOGGER.info("Generating speed profile")
+    x_dot_ref = generate_speed_profile(
+        cfg=cfg,
+        veh=veh,
+        psi_ref=psi_ref,
+        x_ref=x_ref,
+        y_ref=y_ref,
     )
 
-    x_dot_ref = vx_profile_preview 
-    x_dot_ref = np.maximum(x_dot_ref, 1.0) 
+    log_speed_profile_debug(x_dot_ref, cfg["mpc"]["Ts"])
 
-    # (debug)
-    # DEBUG 2: speed profile
-    print("\n=== DEBUG: SPEED PROFILE ===")
-    print(f"x_dot_ref min/max      : [{np.min(x_dot_ref):.3f}, {np.max(x_dot_ref):.3f}]")
-    print(f"x_dot_ref mean         : {np.mean(x_dot_ref):.3f}")
-    print(f"approx distance by int : {np.sum(x_dot_ref) * cfg['mpc']['Ts']:.3f}")
-
-    # 6) Simulator_2
+    LOGGER.info("Initializing simulator")
     sim = Simulator(
-        model, mpc, Ts=cfg["mpc"]["Ts"], plant=plant,
-        ddelta_min=cfg["mpc"]["ddelta_min"], ddelta_max=cfg["mpc"]["ddelta_max"],
-        da_min=cfg["mpc"]["da_min"],         da_max=cfg["mpc"]["da_max"],
-        delta_min=cfg["mpc"]["delta_min"],   delta_max=cfg["mpc"]["delta_max"],
-        a_min=cfg["mpc"]["a_min"], a_max=cfg["mpc"]["a_max"],
+        mpc,
+        kp_long=cfg["sim"]["kp_long"],
+        Ts=cfg["mpc"]["Ts"],
+        plant=plant,
+        ddelta_min=cfg["mpc"]["ddelta_min"],
+        ddelta_max=cfg["mpc"]["ddelta_max"],
+        da_min=cfg["mpc"]["da_min"],
+        da_max=cfg["mpc"]["da_max"],
+        delta_min=cfg["mpc"]["delta_min"],
+        delta_max=cfg["mpc"]["delta_max"],
+        a_min=cfg["mpc"]["a_min"],
+        a_max=cfg["mpc"]["a_max"],
     )
 
-    # 7) Initial state for Mark-2
+    # intial setup
     x0 = np.array(
-        [x_dot_ref[0], 0.0, psi_ref[0], 0.0, X_ref[0], Y_ref[0]],
-        dtype=float
+        [
+            x_dot_ref[0],
+            0.0,
+            psi_ref[0],
+            0.0,
+            x_ref[0],
+            y_ref[0],
+        ],
+        dtype=float,
     )
 
-    X, U, Ypred_list, meta = sim.run(
-        t, x_dot_ref, psi_ref, X_ref, Y_ref,
-        x0=x0, u0=(0.0, 0.0)
+    LOGGER.info("Running simulation")
+    x, u, ypred_list, meta = sim.run(
+        t,
+        x_dot_ref,
+        psi_ref,
+        x_ref,
+        y_ref,
+        x0=x0,
+        u0=(0.0, 0.0),
     )
 
-    # (debug)
-    # DEBUG 3: simulator output
-    print("\n=== DEBUG: SIMULATION OUTPUT ===")
-    print(f"X shape                : {X.shape}")
-    print(f"U shape                : {U.shape}")
+    log_simulation_debug(x, u)
 
-    if X.shape[1] >= 6:
-        print(f"X_actual min/max       : [{np.min(X[:,4]):.3f}, {np.max(X[:,4]):.3f}]")
-        print(f"Y_actual min/max       : [{np.min(X[:,5]):.3f}, {np.max(X[:,5]):.3f}]")
-        print(f"psi_actual min/max     : [{np.min(X[:,2]):.3f}, {np.max(X[:,2]):.3f}]")
-        print(f"x_dot_actual min/max   : [{np.min(X[:,0]):.3f}, {np.max(X[:,0]):.3f}]")
-        print(f"approx actual distance : {X[-1,4] - X[0,4]:.3f}")
-
-    # 8) Summary Performance Logs
+    LOGGER.info("Printing performance summary")
     print_analysis_summary(meta)
 
+    LOGGER.info("Creating MPC analysis plots")
     plot_mpc_analysis(
         t,
-        X,
-        U,
-        X_ref,
-        Y_ref,
+        x,
+        u,
+        x_ref,
+        y_ref,
         psi_ref,
         meta,
-        x_dot_ref=x_dot_ref
+        x_dot_ref=x_dot_ref,
     )
 
-    # (debug)
-    # DEBUG 4: what animation receives
-    print("\n=== DEBUG: ANIMATION INPUT ===")
-    print(f"meta keys              : {list(meta.keys())}")
-    print(f"meta vx                : {meta.get('vx', None)}")
-    print(f"meta Ts                : {meta.get('Ts', None)}")
-    print(f"X_ref max for plot     : {np.max(X_ref):.3f}")
-    print(f"X actual max for plot  : {np.max(X[:,4]):.3f}")
+    log_animation_debug(meta, x, x_ref)
 
-    # 9) Animation
+    LOGGER.info("Creating animation")
     animate_results(
         t,
-        X,
-        U,                      
-        Ypred_list,
+        x,
+        u,
+        ypred_list,
         meta,
-        X_ref=X_ref,
-        Y_ref=Y_ref,
+        X_ref=x_ref,
+        Y_ref=y_ref,
         psi_ref=psi_ref,
-        show_telemetry=True
+        show_telemetry=True,
     )
 
-    # 10) Save Logs
+    LOGGER.info("Saving run log")
     refs = {
         "psi_ref": psi_ref.tolist(),
-        "X_ref": X_ref.tolist(),
-        "Y_ref": Y_ref.tolist(),
+        "X_ref": x_ref.tolist(),
+        "Y_ref": y_ref.tolist(),
         "x_dot_ref": x_dot_ref.tolist(),
     }
+
+    output_path = Path(cfg.get("logging", {}).get("run_log_path", "runs/mini_baseline/run_log.json"))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
     save_run_json(
-        "runs/mini_baseline/run_log.json",
-        t, X, U,
+        str(output_path),
+        t,
+        x,
+        u,
         refs=refs,
         meta=meta,
         cfg=cfg,
     )
+
+    LOGGER.info("Simulation completed successfully")
+    LOGGER.info("Run log saved to %s", output_path)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run MPC vehicle trajectory tracking simulation."
+    )
+
+    parser.add_argument(
+        "--config",
+        type=str,
+        default="src/config/mini_cooper_s.yaml",
+        help="Path to the YAML configuration file.",
+    )
+
+    parser.add_argument(
+        "--log-level",
+        type=str,
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        help="Logging verbosity.",
+    )
+
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    setup_logging(args.log_level)
+
+    try:
+        run_simulation(args.config)
+    except Exception:
+        LOGGER.exception("Simulation failed due to an unexpected error")
+        raise
 
 
 if __name__ == "__main__":

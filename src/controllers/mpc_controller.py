@@ -1,11 +1,15 @@
 # src/controllers/mpc_controller.py
 
 import numpy as np
+import logging
 from qpsolvers import solve_qp, available_solvers
 import scipy.sparse as sp
 
+
+LOGGER = logging.getLogger(__name__)
+
 def lateral_error_model_discrete(vx, veh, Ts):
-    vx = max(abs(vx), 2.0)
+    vx = max(abs(vx), 6.0)
     m, Iz = veh.m, veh.Iz
     lf, lr = veh.lf, veh.lr
     Cf, Cr = veh.Caf, veh.Car
@@ -62,10 +66,44 @@ class MPCController:
         else:
             self.solver = solver
 
-        self.du_prev = None  
+        self.du_prev = None
+        self._logged_first_hdb_lam_min = False  
 
     def reset(self):
         self.du_prev = None
+        self._logged_first_hdb_lam_min = False
+
+    def project_hessian_to_psd(self, Hdb: np.ndarray) -> np.ndarray:
+        """
+        Ensure the Hessian is positive semi-definite for the QP solver.
+        Logs raw and projected minimum eigenvalues on the first MPC call.
+        """
+        Hdb = 0.5 * (Hdb + Hdb.T)
+
+        lam_min_raw = float(np.linalg.eigvalsh(Hdb).min())
+
+        should_log = (
+            LOGGER.isEnabledFor(logging.DEBUG)
+            and not self._logged_first_hdb_lam_min
+        )
+
+        if should_log:
+            LOGGER.debug("=== FIRST MPC Hdb DEBUG ===")
+            LOGGER.debug("Hdb shape              : %s", Hdb.shape)
+            LOGGER.debug("Hdb raw lam_min        : %.9e", lam_min_raw)
+            LOGGER.debug("Hdb raw max abs        : %.9e", np.max(np.abs(Hdb)))
+
+        w, V = np.linalg.eigh(Hdb)
+        w = np.maximum(w, 1e-6)
+        Hdb = (V * w) @ V.T
+        Hdb = 0.5 * (Hdb + Hdb.T)
+
+        if should_log:
+            lam_min_projected = float(np.linalg.eigvalsh(Hdb).min())
+            LOGGER.debug("Hdb projected lam_min  : %.9e", lam_min_projected)
+            self._logged_first_hdb_lam_min = True
+
+        return Hdb
     
     def augmented_matrices(self, Ad, Bd, Cd, Dd):
  
@@ -148,8 +186,14 @@ class MPCController:
         delta_affine = S_delta @ (Adc @ x_aug_t)
         delta_map = S_delta @ Cdb
 
-        ub_delta = self.delta_max * np.ones(N) - delta_affine.ravel()
-        lb_delta = delta_affine.ravel() - self.delta_min * np.ones(N)
+        big = 1e9
+
+        delta_min = self.delta_min if self.delta_min is not None else -big
+        delta_max = self.delta_max if self.delta_max is not None else big
+
+        ub_delta = delta_max * np.ones(N) - delta_affine.ravel()
+        lb_delta = delta_affine.ravel() - delta_min * np.ones(N)
+
         G_delta  = np.vstack([ delta_map, -delta_map ])
         h_delta  = np.hstack([ ub_delta,  lb_delta ])
 
@@ -163,14 +207,7 @@ class MPCController:
             raise ValueError(f"Hdb magnitude exploded: max|Hdb|={np.max(np.abs(Hdb))}")
 
 
-        w, V = np.linalg.eigh(Hdb)
-        w = np.maximum(w, 1e-6)          
-        Hdb = (V * w) @ V.T              
-        Hdb = 0.5 * (Hdb + Hdb.T)        
-
-        lam_min = np.linalg.eigvalsh(Hdb).min()
-        if lam_min < -1e-6:
-            print("Hdb min eigenvalue =", lam_min)
+        Hdb = self.project_hessian_to_psd(Hdb)
 
         temp  = Adc.T @ Qdb @ Cdb              
         temp2 = -Tdb @ Cdb                     
@@ -199,7 +236,7 @@ class MPCController:
         return Hdb, Fdbt, Cdb, Adc, G, ht
     
 
-    def compute_control(self, model_2, states, u_prev, r_window, vx):
+    def compute_control(self, states, u_prev, r_window, vx):
         hz = self.hz
 
         states = np.asarray(states, float).ravel()

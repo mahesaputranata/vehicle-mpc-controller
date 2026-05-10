@@ -215,3 +215,15 @@ qp-env/
 # Python cache
 __pycache__/
 *.pyc
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Pytest
+.pytest_cache/
+
+# Virtual environment
+qp-env/
+runs/

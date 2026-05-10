@@ -77,7 +77,7 @@ class TestMPCComputeControl:
         states = np.zeros(4)
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        du0, _ = mpc.compute_control(None, states, u_prev, r_window, vx=10.0)
+        du0, _ = mpc.compute_control(states, u_prev, r_window, vx=10.0)
         assert du0.shape == (1,), f"Expected shape (1,), got {du0.shape}"
 
     def test_output_is_finite(self):
@@ -86,7 +86,7 @@ class TestMPCComputeControl:
         states = np.zeros(4)
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        du0, _ = mpc.compute_control(None, states, u_prev, r_window, vx=10.0)
+        du0, _ = mpc.compute_control(states, u_prev, r_window, vx=10.0)
         assert np.all(np.isfinite(du0)), "Control output must be finite"
 
     def test_steering_rate_constraint_respected(self):
@@ -96,7 +96,7 @@ class TestMPCComputeControl:
         states = np.array([1.0, 0.2, 0.1, 0.05])  # non-zero lateral error
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        du0, _ = mpc.compute_control(None, states, u_prev, r_window, vx=10.0)
+        du0, _ = mpc.compute_control(states, u_prev, r_window, vx=10.0)
         assert du0[0] >= ddelta_min - 1e-4, \
             f"Δδ={du0[0]:.4f} violates lower bound {ddelta_min}"
         assert du0[0] <= ddelta_max + 1e-4, \
@@ -108,7 +108,7 @@ class TestMPCComputeControl:
         states = np.zeros(4)
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        du0, _ = mpc.compute_control(None, states, u_prev, r_window, vx=10.0)
+        du0, _ = mpc.compute_control(states, u_prev, r_window, vx=10.0)
         assert abs(du0[0]) < 0.01, \
             f"Expected near-zero output for zero error, got {du0[0]:.4f}"
 
@@ -118,7 +118,7 @@ class TestMPCComputeControl:
         states = np.zeros(4)
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        mpc.compute_control(None, states, u_prev, r_window, vx=10.0)
+        mpc.compute_control(states, u_prev, r_window, vx=10.0)
         assert mpc.du_prev is not None
         mpc.reset()
         assert mpc.du_prev is None
@@ -130,25 +130,25 @@ class TestMPCComputeControl:
         states = np.array([0.5, 0.1, 0.05, 0.02])
         u_prev = np.zeros(1)
         r_window = np.zeros(4 * mpc.hz)
-        du0, _ = mpc.compute_control(None, states, u_prev, r_window, vx=vx)
+        du0, _ = mpc.compute_control(states, u_prev, r_window, vx=vx)
         assert np.all(np.isfinite(du0)), f"Output not finite at vx={vx}"
 
     def test_wrong_state_size_raises(self):
         """Passing wrong state vector size must raise ValueError."""
         mpc = _make_mpc()
         with pytest.raises(ValueError, match="states must have length 4"):
-            mpc.compute_control(None, np.zeros(3), np.zeros(1),
+            mpc.compute_control(np.zeros(3), np.zeros(1),
                                 np.zeros(4 * mpc.hz), vx=10.0)
 
     def test_wrong_r_window_size_raises(self):
         """Passing wrong reference window size must raise ValueError."""
         mpc = _make_mpc()
         with pytest.raises(ValueError, match="r_window must have length"):
-            mpc.compute_control(None, np.zeros(4), np.zeros(1),
+            mpc.compute_control(np.zeros(4), np.zeros(1),
                                 np.zeros(10), vx=10.0)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# Helpers
 
 class _Veh:
     def __init__(self):

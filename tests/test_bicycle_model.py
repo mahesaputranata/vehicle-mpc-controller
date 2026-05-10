@@ -71,7 +71,7 @@ class TestLateralErrorModelDiscrete:
         assert np.all(diag >= 0.5), "Diagonal terms should be significant"
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# Helpers 
 
 class _Veh:
     def __init__(self):

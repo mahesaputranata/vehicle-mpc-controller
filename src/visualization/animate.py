@@ -140,7 +140,7 @@ def animate_results(
     else:
         y_min, y_max = float(np.min(Ypos)), float(np.max(Ypos))
 
-    fig_w_in, fig_h_in, width_ratios, height_ratios, _, _ = plan_dynamic_layout(
+    fig_w_in, fig_h_in, *_ = plan_dynamic_layout(
         x_min, x_max, y_min, y_max,
         zoom_in=3.8, tel_row_in=1.25, tel_rows=6, spacer_in=0.35,
         MAIN_W_PER_100M=2.3, MAIN_H_PER_100M=1.9,
@@ -148,20 +148,6 @@ def animate_results(
     )
 
     fig = plt.figure(figsize=(fig_w_in, fig_h_in))
-    
-    fig_car = plt.figure(figsize=(6, 6))
-    try: fig_car.canvas.manager.set_window_title("Car (Local Zoom)")
-    except Exception: pass
-
-    ax_car = fig_car.add_subplot(111)
-    ax_car.set_xlabel("x_local [m]")
-    ax_car.set_ylabel("y_local [m]")
-    ax_car.set_aspect("equal", adjustable="box")
-    ax_car.grid(True)
-
-    a = float(zoom_half_window)
-    ax_car.set_xlim([-a, a])
-    ax_car.set_ylim([-a, a])
 
     try: fig.canvas.manager.set_window_title("MPC Simulation")
     except Exception: pass
