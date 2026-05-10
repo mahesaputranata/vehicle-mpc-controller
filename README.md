@@ -392,7 +392,7 @@ This scenario represents the steering-authority-limited regime.
 </table>
 
 <p align="center">
-  <sub><i>Only Only Mark 2 is shown — at this curvature and speed both planners hit similar steering saturation (~22%) and produce comparable RMSE (1.28 vs 1.16). The bottleneck is steering authority, not velocity reference.</i></sub>
+  <sub><i>Only Mark 2 is shown — at this curvature and speed both planners hit similar steering saturation (~22%) and produce comparable RMSE (1.28 vs 1.16). The bottleneck is steering authority, not velocity reference.</i></sub>
 </p>
 
 
@@ -520,14 +520,15 @@ This is a research-grade implementation; production deployment would require add
 
 ## Reproducing the Results
 
+```bash
 pip install -r requirements.txt
 python main.py --config src/config/mini_cooper_s_mark2.yaml \
                --trajectory long_wavy_highway \
                --vx 12 \
                --planner model_2
+```
 
 Each run produces a structured log under `runs/<scenario>/` with the diagnostic counters and analysis table shown above.
-
 ---
 
 ## Relevance to Automotive Industry 
