@@ -194,10 +194,10 @@ Same MPC controller and nonlinear plant, different speed planner.
   </tr>
   <tr>
     <td>
-      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy-inter__model-1__default__12mps.gif" width="100%">
+      <img src="assets/results/long_wavy_inter_model_1/animation__long-wavy__model-1__12mps.gif" width="100%">
     </td>
     <td>
-      <img src="assets/results/long_wavy_inter_model_2/animation__long-wavy-inter__model-2__default__12mps.gif" width="100%">
+      <img src="assets/results/long_wavy_inter_model_1/error-map__long-wavy__model-1__12mps.png" width="100%">
     </td>
   </tr>
   <tr>
