@@ -323,11 +323,11 @@ This scenario represents the steering-authority-limited regime.
 
 <table>
   <tr>
-    <th>Mark 2 — Preview-Based Planner</th>
+    <th width="700">Mark 2 — Preview-Based Planner</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/long_wavy_aggressive_model_2/animation__long-wavy__model-2__aggressive__4mps.gif" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/long_wavy_aggressive_model_2/animation__long-wavy__model-2__aggressive__4mps.gif" width="700">
     </td>
   </tr>
 </table>
@@ -336,11 +336,11 @@ This scenario represents the steering-authority-limited regime.
 
 <table>
   <tr>
-    <th>Mark 2</th>
+    <th width="700">Mark 2</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/long_wavy_aggressive_model_2/path-tracking__long-wavy__model-2__aggressive__4mps.png" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/long_wavy_aggressive_model_2/path-tracking__long-wavy__model-2__aggressive__4mps.png" width="700">
     </td>
   </tr>
 </table>
@@ -349,11 +349,11 @@ This scenario represents the steering-authority-limited regime.
 
 <table>
   <tr>
-    <th>Mark 2</th>
+    <th width="700">Mark 2</th>
   </tr>
   <tr>
-    <td align="center">
-      <img src="assets/results/long_wavy_aggressive_model_2/error-map__long-wavy__model-2__aggressive__4mps.png" width="70%">
+    <td align="center" width="700">
+      <img src="assets/results/long_wavy_aggressive_model_2/error-map__long-wavy__model-2__aggressive__4mps.png" width="700">
     </td>
   </tr>
 </table>
