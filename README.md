@@ -54,7 +54,13 @@ This regime analysis motivates a **hybrid or trajectory-aware planner**, since n
 
 ## System Architecture
 
-![Closed-loop architecture](assets/closed_loop_architecture.svg)
+<p align="center">
+  <img src="assets/closed_loop_architecture.svg" width="900">
+</p>
+
+<p align="center">
+  <sub><b>Closed-loop architecture:</b> 6-state nonlinear plant projected into a 4-state lateral-error MPC.</sub>
+</p>
 
 The system uses two distinct vehicle models for two distinct purposes:
 
