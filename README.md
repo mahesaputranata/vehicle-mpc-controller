@@ -140,8 +140,44 @@ Acceleration safety-clip count was 0 across all 14 scenarios, indicating the dyn
 ## Regime Analysis
 
 ### Regime 1: Below-limit (sinusoidal at all tested speeds)
+This scenario represents the below-limit regime.  
 
-<!-- TODO: GIF of sinusoidal lane change -->
+<table>
+  <tr>
+    <th>Mark 1 — Local-Braking Planner</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/sine_wave_model_1/animation__sine-wave__model-1__default__8mps.gif" width="70%">
+    </td>
+  </tr>
+</table>
+
+#### Path Tracking
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/sine_wave_model_1/path-tracking__sine-wave__model-1__default__8mps.png" width="70%">
+    </td>
+  </tr>
+</table>
+
+#### Tracking Error Map
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/sine_wave_model_1/error-map__sine-wave__model-1__default__8mps.png" width="70%">
+    </td>
+  </tr>
+</table>
 
 Peak lateral acceleration demand is ~3.3 m/s² at both vx=8 and vx=12 — below the planner's a_lat_max of 4.0 m/s². Both planners produce identical constant-velocity references (8.00 m/s or 12.00 m/s). Closed-loop trajectories are **bit-for-bit identical** between Mark 1 and Mark 2. This serves as a control case demonstrating that planner divergence in other scenarios arises specifically from binding velocity constraints.
 
@@ -217,8 +253,59 @@ Mark 2's preview window detects the upcoming curvature and reduces velocity pree
 The 22.5% steering saturation and 20% tire saturation in Mark 1 are not coincidence — they are the same failure event seen from two angles. When the controller saturates trying to track the path, the tires saturate at almost the same rate. **Mark 2 prevents both by upstream velocity shaping.** This is the textbook argument for forward-looking velocity planning, demonstrated quantitatively.
 
 ### Regime 3: Step-change geometry (90° junction at all speeds)
+This scenario represents the step-change geometry regime, where the reference curvature changes sharply at the corner.
+<table>
+  <tr>
+    <th>Mark 1 — Local-Braking Planner</th>
+    <th>Mark 2 — Preview-Based Planner</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/90_junction_model_1/animation__90-junction__model-1__default__8mps.gif" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/90_junction_model_2/animation__90-junction__model-2__default__8mps.gif" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Mark 1</b><br>Local braking near the corner</td>
+    <td align="center"><b>Mark 2</b><br>Preview-smoothed velocity profile</td>
+  </tr>
+</table>
 
-<!-- TODO: GIF showing both planners on the 90° junction -->
+#### Path Tracking
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/90_junction_model_1/path-tracking__90-junction__model-1__default__8mps.png" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/90_junction_model_2/path-tracking__90-junction__model-2__default__8mps.png" width="100%">
+    </td>
+  </tr>
+</table>
+
+#### Tracking Error Map
+
+<table>
+  <tr>
+    <th>Mark 1</th>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/results/90_junction_model_1/error-map__90-junction__model-1__default__8mps.png" width="100%">
+    </td>
+    <td>
+      <img src="assets/results/90_junction_model_2/error-map__90-junction__model-2__default__8mps.png" width="100%">
+    </td>
+  </tr>
+</table>
 
 The 90° junction is a discrete corner — curvature transitions sharply rather than continuously. Here, Mark 2's preview-smoothing actively hurts:
 - The 70 m preview window starts the velocity reduction long before the corner
@@ -232,8 +319,44 @@ Mark 1's local braking aligns with the corner geometry, hitting the corner at th
 The lesson: **smoothing assumes continuous structure. On step-change geometry, smoothing is a mistake.**
 
 ### Regime 4: Steering-authority-limited (aggressive wavy highway, vx=4)
+This scenario represents the steering-authority-limited regime.
 
-<!-- TODO: GIF or plot showing aggressive wavy path with both planners similar -->
+<table>
+  <tr>
+    <th>Mark 2 — Preview-Based Planner</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/long_wavy_aggressive_model_2/animation__long-wavy__model-2__aggressive__4mps.gif" width="70%">
+    </td>
+  </tr>
+</table>
+
+#### Path Tracking
+
+<table>
+  <tr>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/long_wavy_aggressive_model_2/path-tracking__long-wavy__model-2__aggressive__4mps.png" width="70%">
+    </td>
+  </tr>
+</table>
+
+#### Tracking Error Map
+
+<table>
+  <tr>
+    <th>Mark 2</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/results/long_wavy_aggressive_model_2/error-map__long-wavy__model-2__aggressive__4mps.png" width="70%">
+    </td>
+  </tr>
+</table>
 
 At very sharp curvature (peak ψ̇_ref = 1.27 rad/s), even reducing speed to 4 m/s leaves required steering angles at δ_max. The bottleneck is no longer tire forces or planner architecture — it is the steering rack itself. Both planners hit similar saturation rates (23.5% Mark 1, 21.6% Mark 2). RMSE differs by less than 0.12 m. Tire slip clips are 0 in both cases — at low vx, the tires never reach the friction limit because vy stays modest.
 
