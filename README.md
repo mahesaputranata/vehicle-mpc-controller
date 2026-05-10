@@ -533,7 +533,7 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 | **Linear Bicycle Model + QP MPC** | ADAS Lateral Controller | Lane Centering (LKA) & Lane Change Assist (LCA) |
 | **Model-Plant Mismatch** | SIL/HIL-inspired validation | Robustness testing against simplified model mismatch |
 | **Curvature Preview Planner** | Predictive Cruise Control | Speed profiling based on horizon map data (PCC) |
-| **Constraint Handling ($\delta, \Delta\delta, a$)** | Actuator Safety Layer | Enforcing actuator and safety-related limits in vehicle-control software |
+| **Constraint Handling (δ, Δδ, a)** | Actuator Safety Layer | Enforcing actuator and safety-related limits in vehicle-control software |
 | **Config-Driven Parameterization** | Variant Management | AUTOSAR-adjacent calibration and software versioning |
 | **JSON Telemetry Logging** | Data Analytics Pipeline | In-vehicle data logging for KPI & regression analysis |
 | 71-Test Automated Suite | V&V Workflow | Regression testing and controller validation |
