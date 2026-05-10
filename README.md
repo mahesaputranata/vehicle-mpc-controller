@@ -10,7 +10,7 @@ A 4-state error-frame linear MPC controlling a 6-state nonlinear vehicle plant, 
 ---
 # Overview
 
-> Implemented and evaluated using a Mini Cooper S (F56)-inspired parameter set.. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
+> Implemented and evaluated using a Mini Cooper S (F56)-inspired parameter set. Identifies four distinct physical bottlenecks (below-limit, tire-friction-limited, step-change geometry, steering-authority-limited) and demonstrates that the choice of velocity-planning strategy depends on which bottleneck is active.
 
 <!-- TODO: Insert hero GIF — preferably the long wavy highway at vx=12, mark 1 vs mark 2 side-by-side, showing tracking behavior -->
 
@@ -209,24 +209,64 @@ The QP construction is numerically robust across the entire tested operating env
 ## Project Structure
 
 ```
-mpc-vehicle-control/
+vehicle-mpc-controller/
 ├── src/
+│   ├── config/
+|   |   ├── mini_cooper_s_mark2.yaml     # Vehicle + MPC parameters
+│   │   └── trajectories.yaml
 │   ├── controllers/
-│   │   └── mpc_controller.py        # 4-state linear MPC with QP construction
-│   ├── core/
-│   │   └── plant.py                 # 6-state nonlinear bicycle plant
-│   ├── planners/
-│   │   ├── speed_planner_mark1.py   # Local-braking planner
-│   │   └── speed_planner_mark2.py   # Preview-based planner
+|   |   ├── speed_planner/
+|   |   |   ├── speed_planner_mark1.py
+|   |   |   └── speed_planner_mark2.py
+│   │   └── mpc_controller.py            # QP-based MPC  
+│   ├── factories/
+│   │   ├── controller_factories.py
+│   │   └── vehicle_factories.py
+│   ├── models/
+│   │   ├── nonlinear_plant.py
+│   │   └── vehicle_param.py
 │   ├── simulation/
-│   │   └── simulator.py             # Closed-loop simulation harness
-│   └── config/
-│       ├── config.yaml
-│       └── trajectories.yaml
-├── docs/
-│   └── derivation.pdf               # Full plant model derivation, prediction-model simplification
-├── runs/                            # Per-scenario logs and plots
-└── main.py
+│   │   └── simulator.py
+│   ├── trajectories/
+│   │   ├── trajectory_generator.py
+│   │   └── trajectory_selector.py
+│   ├── utils/
+│   |   ├── config_loader.py
+│   |   ├── json_logger.py
+│   |   ├── reporting.py
+│   |   └── serialization.py
+│   └──  visualization/
+│   │   ├── animate.py
+│   │   └── analysis_plots.py
+├── assets/
+│   ├── mpc_system_architecture.png
+│   ├── mpc_control_loop.png
+│   └── results/
+│       └── sine_lane_change/
+│           ├── sine_lane_change_5m_s.gif
+│           ├── path_tracking_xy.png
+│           ├── lateral_error_ey.png
+│           ├── steering_angle.png
+│           └── error_map.png
+|       └── junction_90/  
+|           ├── junction_90_5_m_s.gif
+|           ├── path_tracking_90.png        
+|           ├── lateral_error_90.png
+|           ├── steering_angle_90.png
+|           └── tracking_error_map_90.png
+|
+├── runs/
+│   └── mini_baseline/
+├── tests/
+│   ├── conftest.py
+│   ├── test_bicycle_model.py
+│   ├── test_mpc_controller.py
+│   ├── test_speed_planner.py
+│   └── test_simulator_error.py
+├── pytest.ini
+├── main.py
+├── requirements.txt
+└── README.md
 ```
 
 ---
@@ -269,8 +309,12 @@ Each run produces a structured log under `runs/<scenario>/` with the diagnostic 
 
 ## Author
 
-**Mahesa Putranata**
-B.Eng. Electrical Engineering — University of Duisburg-Essen × University of Indonesia
+**Mahesa Putranata**<br>
+Master’s Student in Automation & Safety — University of Duisburg-Essen<br>
+Bachelor of Engineering in Electrical Engineering — University of Duisburg-Essen × University of Indonesia<br>
 Research Assistant, Digital Signal Processing Group, UDE
+
+[LinkedIn](https://linkedin.com/in/mahesa-putranata)
+
 
 [LinkedIn](https://linkedin.com/in/mahesaputranata) · [GitHub](https://github.com/mahesaputranata)
