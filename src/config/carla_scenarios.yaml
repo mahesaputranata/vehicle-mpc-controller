@@ -1,0 +1,56 @@
+# CARLA comparison scenarios (carla_compare.py).
+# Spawn indices refer to CARLA 0.9.15's built-in spawn points of each town and
+# were chosen with a route search (length, turn count, minimum radius,
+# elevation range). Town07 (rural hills) is not in the base CARLA package,
+# so slopes are covered by the Town04 ramp and the Town03 urban route.
+
+scenarios:
+  highway_curves:
+    description: "Town04 highway curves, R >= 25 m (the original SIL route)"
+    town: Town04
+    route: {type: lane, spawn: 273, length: 560}
+    vx: 15
+
+  highway_fast:
+    description: "Same route at 25 m/s (planner slows for the curves)"
+    town: Town04
+    route: {type: lane, spawn: 273, length: 560}
+    vx: 25
+
+  highway_ramp:
+    description: "Town04 interchange ramp, 650 m, 11 m elevation change"
+    town: Town04
+    route: {type: global, start: 118, end: 337}
+    vx: 20
+
+  double_lane_change:
+    description: "Town04 straight, 3.5 m out over 25 m, hold 25 m, back over 25 m"
+    town: Town04
+    route: {type: global, start: 111, end: 359}
+    vx: 15
+    lane_change: {offset: 3.5, start: 100, ramp: 25, hold: 25}
+
+  low_friction:
+    description: "highway_curves with CARLA tyre friction x0.4 (wet road)"
+    town: Town04
+    route: {type: lane, spawn: 273, length: 560}
+    vx: 15
+    friction_scale: 0.4
+
+  urban_turns:
+    description: "Town10HD city route, 275 m, 5 turns, R >= 8.5 m"
+    town: Town10HD
+    route: {type: global, start: 134, end: 73}
+    vx: 10
+
+  urban_hills:
+    description: "Town03 city route, 280 m, 4 turns, 8.5 m elevation change"
+    town: Town03
+    route: {type: global, start: 139, end: 137}
+    vx: 10
+
+  roundabout:
+    description: "Town03 route through the central roundabout, 262 m, R >= 10 m, 282 deg of turning"
+    town: Town03
+    route: {type: global, start: 218, end: 68}
+    vx: 10

@@ -1,0 +1,108 @@
+vehicle:
+  name: "Mini Cooper S (F56)"
+  g: 9.81
+  m: 1367
+  Iz: 3000.0
+  lf: 1.1
+  lr: 1.4
+  Caf: 19000.0
+  Car: 33000.0
+  track_f: 1.55
+  track_r: 1.53
+  mju: 0.02
+
+speed_planner:
+  model: "model_1"
+  min_speed: 1.0
+
+mpc:
+  Ts: 0.02
+  hz: 75
+
+  Qey: 2000.0
+  Qy_dot: 20.0
+  Qe_psi: 5000.0
+  Qpsi_dot: 50.0
+
+  Rdelta: 1000.0
+  Ra: 1.0
+
+  ddelta_min: -0.05
+  ddelta_max: 0.05
+
+  delta_min: -0.5236
+  delta_max: 0.5236
+
+  da_min: -0.10
+  da_max: 0.10
+
+  a_min: -8.0
+  a_max: 2.0
+
+  # "dare": terminal cost = infinite-horizon LQR cost (stabilising terminal
+  #         cost, makes x'Px a Lyapunov function of the nominal closed loop)
+  # "output": terminal cost = Q on the outputs (original design)
+  terminal_cost: "dare"
+  # true: prediction includes the path curvature (e_psi_dot = r - r_ref) and
+  #       vy / e_psi / delta are referenced to the model's steady-state
+  #       cornering values -> no steady lateral offset in curves.
+  # false: original design (all-zero references, e_psi_dot = r); kept for comparison
+  cornering_feedforward: true
+  # offset-free MPC: gain of the observer that estimates a constant disturbance
+  # on the vy / yaw-rate rows (absorbs tyre/mass mismatch). 0 = off.
+  disturbance_observer_gain: 0.05
+  # prediction-model speed is rounded to this resolution [m/s] and the
+  # condensed QP is cached per speed (0 = rebuild every step)
+  vx_cache_resolution: 0.1
+  # QP accuracy. OSQP defaults (1e-3) make J* non-monotone; see README "Stability"
+  solver_options:
+    eps_abs: 1.0e-5
+    eps_rel: 1.0e-5
+    max_iter: 20000
+    polish: false
+    verbose: false
+
+# Non-MPC baselines for carla_compare.py (src/controllers/baselines.py).
+baselines:
+  # Stanley + yaw damping + model feedforward + integral. Gains from
+  # tune_stanley.py: grid search on the own model's benchmark paths, with the
+  # Monte Carlo sensor noise (best objective, interior of the grid).
+  stanley:
+    k_e: 8.0
+    k_psi: 3.0
+    k_r: 0.1
+    k_i: 0.2
+    ff_preview_s: 0.05
+  # CARLA 0.9.15 VehiclePIDController defaults (LocalPlanner / BasicAgent)
+  carla_pid:
+    K_P: 1.95
+    K_I: 0.05
+    K_D: 0.2
+
+viz:
+  lane_width: 3.5
+  half_w: 0.80
+  wheel_len: 0.60
+
+sim:
+  T_end: 20.0
+  vx: 8.0
+  x0: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  seed: 42
+  kp_long: 2.0
+  # "path": closest-point / arc-length reference (default)
+  # "time": legacy time-indexed reference, kept for comparison
+  reference_mode: "path"
+
+trajectory:
+  library_path: "src/config/trajectories.yaml"
+  type: "sine_lane_change"
+  preset: "default"
+
+logging:
+  save_plots: true
+  out_dir: "runs/mini_baseline"
+  run_log_path: "runs/mini_baseline/run_log.json"
+
+visual:
+  mode: four_wheel_visual
